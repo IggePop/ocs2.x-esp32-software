@@ -251,12 +251,16 @@ Autosquare Axis 3:
 WiFi settings:
   - WiFi_SSID:
       label: SSID for Wifi
+        Leave empty to use the hotspot of the mainboard. If set, the mainboard connects to this WiFi network.
+        If the connection fails for 20 seconds, the hotspot is started as fallback and the connection is retried every minute.
+        Note - in this mode ESP-NOW uses the channel of the router, so the ESP32 Panel has to use the same channel
+        (easiest - connect the panel to the same WiFi network).
       default:
   - WiFi_Pass:
       label: Password for Wifi
       default:
   - WiFi_Hostname:
-      label: Host name to use for MDNS and AP
+      label: Host name to use for MDNS and AP. Only letters, digits and '-' are allowed, other characters are replaced by '-'.
       default: OCS2
 )~";   // VARIABLES_DEF_YAML
 

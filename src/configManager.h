@@ -10,8 +10,15 @@
 typedef struct {
     String ssid;
     String pass;
-    const char* hostname;
+    String hostname;
 } WIFI_CONFIG;
+
+// Station mode: start the fallback hotspot if there is no connection for this time
+#define WIFI_STATION_CONNECT_TIMEOUT_MS 20000
+// While the fallback hotspot is active, try to connect to the router again in this interval...
+#define WIFI_STATION_RETRY_INTERVAL_MS 60000
+// ...for at most this time
+#define WIFI_STATION_RETRY_DURATION_MS 15000
 
 typedef struct {
     VERSION_INFO versionInfo;
@@ -49,6 +56,17 @@ class CONFIGMANAGER {
     void handleNotFound();
     void setupWiFiAP();
     void setupWiFiConnect();
+    void handleWiFi();
+    static String sanitizeHostname(const String &name);
+    static void applyHostname(const String &name);
+
+    bool stationMode           = false;   // A router is configured, handleWiFi() supervises the connection
+    bool fallbackHotspotActive = false;
+    bool retryRunning          = false;
+    bool mdnsStarted           = false;
+    uint32_t lastConnected_MS  = 0;
+    uint32_t lastRetry_MS      = 0;
+    uint32_t retryStart_MS     = 0;
     // Set as soon as the WiFi setup task has been created, prevents starting it twice
     bool wifiStartRequested = false;
 };

@@ -19,6 +19,8 @@ uint32_t PROTOCOL::lastSerialPackageReceived;
 uint16_t PROTOCOL::serialConnectionTimeout_MS = 1000;
 HardwareSerial SerialPort(2);
 
+SemaphoreHandle_t PROTOCOL::radioMutex = xSemaphoreCreateMutex();
+
 volatile uint32_t PROTOCOL::espNowSendOk         = 0;
 volatile uint32_t PROTOCOL::espNowSendFailed     = 0;
 volatile uint32_t PROTOCOL::espNowSendErrors     = 0;
@@ -99,19 +101,31 @@ void PROTOCOL::serialTaskHandler(void *pvParameters) {
     }
 }
 
+void PROTOCOL::applyCustomMacAddress() {
+    uint8_t newMACAddress[] = {0x5E, 0x0, 0x0, 0x0, mainConfig.macAddressCustomByte, 0x1};
+    uint8_t currentMACAddress[6];
+    if (esp_wifi_get_mac(WIFI_IF_STA, currentMACAddress) == ESP_OK && memcmp(currentMACAddress, newMACAddress, 6) == 0) {
+        return;
+    }
+    DPRINT("My Mac Address: ");
+    DPRINTLN(WiFi.macAddress());
+    esp_err_t result = esp_wifi_set_mac(WIFI_IF_STA, newMACAddress);
+    DPRINT("New Mac Address: ");
+    DPRINT(WiFi.macAddress());
+    DPRINTLN(result == ESP_OK ? "" : String(" - setting it failed: ") + esp_err_to_name(result));
+}
+
 void PROTOCOL::setupESPNOW() {
-    if (WiFi.getMode() != WIFI_AP_STA) {
+    xSemaphoreTake(PROTOCOL::radioMutex, portMAX_DELAY);
+    // ESP-NOW needs the STA interface. Keep the station mode of the web interface, otherwise use AP+STA.
+    if (!(WiFi.getMode() & WIFI_MODE_STA)) {
         WiFi.mode(WIFI_AP_STA);
     }
 
-    DPRINT("My Mac Address: ");
-    DPRINTLN(WiFi.macAddress());
     esp_wifi_set_ps(WIFI_PS_NONE);
-    uint8_t newMACAddress[] = {0x5E, 0x0, 0x0, 0x0, 0x0, 0x1};
-    newMACAddress[4] = mainConfig.macAddressCustomByte;
-    auto result = esp_wifi_set_mac(WIFI_IF_STA, newMACAddress);
-    DPRINT("New Mac Address: ");
-    DPRINTLN(WiFi.macAddress());
+    // Usually already done by the web interface before it connects to the router
+    PROTOCOL::applyCustomMacAddress();
+    xSemaphoreGive(PROTOCOL::radioMutex);
 
     if (esp_now_init() != ESP_OK) {
         DPRINTLN("Error initializing ESP-NOW. Things wont work");

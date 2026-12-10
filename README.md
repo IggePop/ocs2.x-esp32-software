@@ -21,6 +21,18 @@ The device can be configured using the webinterface. See the [Firmware installer
 Then the WiFi hotspot should start and the wire can be disconnected again.
 - OPEN-CNC-Shhield 2 Mini: Use the function button on the board. Then the WiFi hotspot should start.
 
+#### Connect to your WiFi network (station mode)
+If `WiFi_SSID` is set in the webinterface, the mainboard connects to this network instead of opening its own hotspot.
+The webinterface is then reachable at `http://<hostname>.local` (default `http://OCS2.local`) or the IP address assigned by the router.
+- If there is no connection for 20 seconds (e.g. wrong password), the hotspot `OCS2-XXXXXX` is started as fallback
+  (`http://192.168.4.1`). The connection to the router is retried every minute, as long as nobody is connected to the hotspot.
+- The mainboard uses its ESP-NOW MAC address `5E:00:00:00:<custom byte>:01` in the WiFi network as well, so the router may assign a different IP address than before.
+- ESP-NOW uses the channel of the router. The ESP32 Panel has to use the same channel - easiest is to connect it to the same WiFi network.
+
+#### Diagnostics
+`http://<ip>/diag` shows a plain text status: reset reason, WiFi state and the last WiFi events with readable disconnect reasons,
+ESP-NOW clients and statistics and the free memory after each startup step. The same events are written to the serial log (115200 baud).
+
 ## Features implemented
 
 - control the dac chip(analog outputs like joystck x....)
@@ -40,6 +52,13 @@ Then the WiFi hotspot should start and the wire can be disconnected again.
 # Changelog
 
 ## latest
+- Pinned the PlatformIO platform to `espressif32 @ 6.10.0`, builds failed with newer platform versions
+- Added the diagnostics page `/diag` and a WiFi event log on the serial port
+- WiFi station mode: no endless waiting anymore, fallback hotspot after 20 s without connection, automatic reconnect
+- Fixed: in station mode the WiFi connection was dropped as soon as ESP-NOW started (MAC address change) and an additional open hotspot was started
+- Fixed: the host name was not applied, it is now also sanitized
+- Fixed: the function button interrupt created a task, which is not allowed in an interrupt
+- The WiFi password is no longer printed to the serial log
 ## 1.1.4
 - Fix max config entries value
 

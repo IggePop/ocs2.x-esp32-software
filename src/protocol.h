@@ -118,6 +118,10 @@ class PROTOCOL {
     static uint16_t getIntegerFromAddress(const uint8_t *address);
     static bool lockSending;
     static bool isSerialConnected();
+    // Sets the STA MAC address 5E:00:00:00:<custom byte>:01 the clients send to (only if it differs)
+    static void applyCustomMacAddress();
+    // Serializes WiFi mode and MAC address changes of the web interface and the ESP-NOW setup, which run in different tasks
+    static SemaphoreHandle_t radioMutex;
 
     static void onDataSent(const uint8_t *address, esp_now_send_status_t status);
     static void onDataRecv(const uint8_t *address, const uint8_t *incomingData, int len);

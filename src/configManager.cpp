@@ -1,6 +1,7 @@
 #include <includes.h>
 
 #include <configPMEM.h>
+#include <esp_netif.h>
 
 CONFIGMANAGER configManager;
 
@@ -27,7 +28,7 @@ OCS2_CONFIG mainConfig = {{BOARD_TYPE::undefined, 0, 0},   // VersionInfo
                               {false, AXIS::z, 5, true, AS_STATES::none, 10, AXIS::c, 6, true, AS_STATES::none, 10, 1600, 32, 20, false}    // 3.
                           },
                           true,                            // ENABLE_WEB_INTERFACE
-                          { "", "", "OSC2"}
+                          { "", "", "OCS2"}
                           };
 
 bool CONFIGMANAGER::startConfigHotspot = false;
@@ -104,7 +105,7 @@ void CONFIGMANAGER::setup() {
     mainConfig.wifiConfig.pass = conf["WiFi_Pass"];
     
     if (!conf["WiFi_Hostname"].isEmpty()) {
-        mainConfig.wifiConfig.hostname = conf["WiFi_Hostname"].c_str();
+        mainConfig.wifiConfig.hostname = sanitizeHostname(conf["WiFi_Hostname"]);
     }
 
     printMainConfig();
@@ -126,9 +127,91 @@ void CONFIGMANAGER::loop() {
         }
     }
     if (GLOBAL.configManagerWiFiInitialized) {
+        this->handleWiFi();
         server.handleClient();
     }
     delay(2);
+}
+
+// Supervises the station mode: starts a fallback hotspot if the router can not be reached (e.g. wrong password)
+// and switches back as soon as the router is reachable again.
+void CONFIGMANAGER::handleWiFi() {
+    if (!this->stationMode) {
+        return;
+    }
+    uint32_t now = millis();
+
+    if (WiFi.status() == WL_CONNECTED) {
+        this->lastConnected_MS = now;
+        if (!this->mdnsStarted) {
+            this->mdnsStarted = true;
+            if (MDNS.begin(mainConfig.wifiConfig.hostname.c_str())) {
+                MDNS.addService("http", "tcp", 80);
+                DPRINTLN("ConfigManager: mDNS responder started: http://" + mainConfig.wifiConfig.hostname + ".local");
+            }
+            DPRINTLN("ConfigManager: connected to " + mainConfig.wifiConfig.ssid + ", IP: " + WiFi.localIP().toString());
+        }
+        if (this->fallbackHotspotActive) {
+            DPRINTLN("ConfigManager: connected to the router again, stopping the fallback hotspot");
+            WiFi.softAPdisconnect(true);
+            WiFi.mode(WIFI_STA);
+            WiFi.setAutoReconnect(true);
+            this->fallbackHotspotActive = false;
+            this->retryRunning          = false;
+        }
+        return;
+    }
+
+    if (!this->fallbackHotspotActive) {
+        if (now - this->lastConnected_MS > WIFI_STATION_CONNECT_TIMEOUT_MS) {
+            DPRINTLN("ConfigManager: no connection to " + mainConfig.wifiConfig.ssid + " for " + String(WIFI_STATION_CONNECT_TIMEOUT_MS / 1000) +
+                     " s, starting the fallback hotspot");
+            // Stop the permanent reconnects: with a wrong password the radio would keep scanning all channels and
+            // the hotspot would change the channel with it, so its clients lose the connection
+            WiFi.setAutoReconnect(false);
+            WiFi.disconnect();
+            this->setupWiFiAP();
+            this->fallbackHotspotActive = true;
+            this->retryRunning          = false;
+            this->lastRetry_MS          = now;
+        }
+        return;
+    }
+
+    // Fallback hotspot is active: try the router once in a while, but only if nobody uses the hotspot
+    if (this->retryRunning) {
+        if (WiFi.softAPgetStationNum() > 0 || now - this->retryStart_MS > WIFI_STATION_RETRY_DURATION_MS) {
+            DPRINTLN("ConfigManager: connecting to " + mainConfig.wifiConfig.ssid + " failed, retrying in " + String(WIFI_STATION_RETRY_INTERVAL_MS / 1000) + " s");
+            WiFi.disconnect();
+            this->retryRunning = false;
+            this->lastRetry_MS = now;
+        }
+    } else if (now - this->lastRetry_MS > WIFI_STATION_RETRY_INTERVAL_MS && WiFi.softAPgetStationNum() == 0) {
+        DPRINTLN("ConfigManager: trying to connect to " + mainConfig.wifiConfig.ssid + " again");
+        WiFi.begin(mainConfig.wifiConfig.ssid.c_str(), mainConfig.wifiConfig.pass.c_str());
+        this->retryRunning  = true;
+        this->retryStart_MS = now;
+    }
+}
+
+// Only letters, digits and '-' are allowed in host names
+String CONFIGMANAGER::sanitizeHostname(const String &name) {
+    String result;
+    for (size_t i = 0; i < name.length() && result.length() < 32; i++) {
+        char c = name[i];
+        result += isalnum((unsigned char) c) || c == '-' ? c : '-';
+    }
+    return result.isEmpty() ? String("OCS2") : result;
+}
+
+// WiFi.setHostname() only takes effect when the interface is started. ESP-NOW starts it earlier,
+// so the name is also set directly on the network interface.
+void CONFIGMANAGER::applyHostname(const String &name) {
+    WiFi.setHostname(name.c_str());
+    esp_netif_t *sta = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+    if (sta) {
+        esp_netif_set_hostname(sta, name.c_str());
+    }
 }
 
 void CONFIGMANAGER::startWiFi() {
@@ -140,20 +223,13 @@ void CONFIGMANAGER::startWiFi() {
         [](void *parameter) {
         CONFIGMANAGER *configManager = static_cast<CONFIGMANAGER *>(parameter);
         for (;;) {
-            if (!versionManager.isBoardType(BOARD_TYPE::undefined)) {
-                if (GLOBAL.IOControlInitialized == false || GLOBAL.protocolInitialized == false) {
-                    DPRINTLN("ConfigManager Wifi Setup: waiting for IOControl & Protocol to be initialized");
-                }
-                while (GLOBAL.IOControlInitialized == false || GLOBAL.protocolInitialized == false) {
-                    vTaskDelay(pdMS_TO_TICKS(1000));   // Wait for 1 second
-                }
-            }
-
+            xSemaphoreTake(PROTOCOL::radioMutex, portMAX_DELAY);
             if (mainConfig.wifiConfig.ssid.isEmpty()) {
                 configManager->setupWiFiAP();
             } else {
                 configManager->setupWiFiConnect();
             }
+            xSemaphoreGive(PROTOCOL::radioMutex);
 
             server.on("/", [configManager]() {
                 server.sendHeader("Location", "/cfg", true);
@@ -183,8 +259,9 @@ void CONFIGMANAGER::setupWiFiAP() {
     if (WiFi.getMode() != WIFI_AP_STA) {
         WiFi.mode(WIFI_AP_STA);
     }
+    PROTOCOL::applyCustomMacAddress();
 
-    WiFi.setHostname(mainConfig.wifiConfig.hostname);
+    applyHostname(mainConfig.wifiConfig.hostname);
     Serial.println("Creating hotspot");
     delay(100);
     IPAddress apIP(192, 168, 4, 1);
@@ -194,7 +271,7 @@ void CONFIGMANAGER::setupWiFiAP() {
         chipId |= ((ESP.getEfuseMac() >> (40 - i)) & 0xff) << i;
     }
     char ssid[30];
-    snprintf(ssid, 31, "OCS2-%06X", chipId);
+    snprintf(ssid, sizeof(ssid), "OCS2-%06X", chipId);
     WiFi.softAP(ssid, NULL, 1);
 
     DPRINTLN("Use your phone or computer to connect to the Wi-Fi network " + String(ssid));
@@ -203,25 +280,20 @@ void CONFIGMANAGER::setupWiFiAP() {
     DPRINTLN("----------------------------------------");
 }
 
+// Starts the connection to the router without waiting for it, handleWiFi() supervises it
 void CONFIGMANAGER::setupWiFiConnect() {
     WiFi.mode(WIFI_STA);
-    WiFi.setHostname(mainConfig.wifiConfig.hostname);
-    WiFi.begin(mainConfig.wifiConfig.ssid, mainConfig.wifiConfig.pass);
+    // The clients send ESP-NOW messages to the custom MAC address. It has to be set before connecting,
+    // changing it later disconnects the station.
+    PROTOCOL::applyCustomMacAddress();
+    WiFi.setSleep(false);   // Power save delays ESP-NOW messages
+    applyHostname(mainConfig.wifiConfig.hostname);
+    WiFi.setAutoReconnect(true);
+    WiFi.begin(mainConfig.wifiConfig.ssid.c_str(), mainConfig.wifiConfig.pass.c_str());
+    DPRINTLN("ConfigManager: connecting to " + mainConfig.wifiConfig.ssid + " as " + mainConfig.wifiConfig.hostname);
 
-    Serial.println("\nConnecting");
-
-    while (WiFi.status() != WL_CONNECTED) {
-        Serial.print(".");
-        delay(100);
-    }
-
-    if (MDNS.begin(mainConfig.wifiConfig.hostname)) {
-        Serial.println("MDNS responder started");
-    }
-
-    Serial.println("\nConnected to the WiFi network");
-    Serial.print("Local ESP32 IP: ");
-    Serial.println(WiFi.localIP());
+    this->lastConnected_MS = millis();
+    this->stationMode      = true;
 }
 
 // Handler function for Home page
@@ -316,5 +388,5 @@ void CONFIGMANAGER::printMainConfig() {
     DPRINTLN("WiFi Configuration: ");
     DPRINTLN("SSID: \t\t\t" + mainConfig.wifiConfig.ssid);
     DPRINTLN(String("Password: \t\t\t") + (mainConfig.wifiConfig.pass.isEmpty() ? "(empty)" : "***"));
-    DPRINTLN("Hostname: \t\t\t" + String(mainConfig.wifiConfig.hostname));
+    DPRINTLN("Hostname: \t\t\t" + mainConfig.wifiConfig.hostname);
 }
