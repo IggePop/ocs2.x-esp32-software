@@ -124,6 +124,11 @@
                 <p class="button-row" align="center">
                     <esp-web-install-button id="installButton" manifest="./manifest_ocs2.json"></esp-web-install-button>
                 </p>
+                <div class="alert alert-info" role="alert">
+                    <strong>Update:</strong> The installer asks whether the device should be erased. Choose
+                    <strong>not to erase</strong> to keep your configuration (board type, autosquare and WiFi settings).
+                    Erase only for a clean first installation.
+                </div>
 
                 <h3>Connect to the ESP32</h3>
                 <p>After the firmware installation, the ESP32 will be configured as an access point called "OCS2-XXXXX".
@@ -131,7 +136,7 @@
                 <p>Connect to the
                     access point with
                     your computer or smartphone and open this link in the broswer: <a
-                        href="https://192.168.4.1">https://192.168.4.1</a>. You should see the configuration
+                        href="http://192.168.4.1">http://192.168.4.1</a>. You should see the configuration
                     webinterface.</p>
                 <div class="alert alert-warning" role="alert">
                     If a <strong>mobile phone</strong> is used make sure that the mobile data is disabled and the WLAN
@@ -179,12 +184,17 @@
                 <p class="button-row" align="center">
                     <esp-web-install-button id="installButton" manifest="./manifest_ocs2.json"></esp-web-install-button>
                 </p>
+                <div class="alert alert-info" role="alert">
+                    <strong>Update:</strong> Der Installer fragt, ob das Gerät gelöscht werden soll. Wählen Sie
+                    <strong>nicht löschen</strong>, damit Ihre Konfiguration (Platinentyp, Autosquare- und
+                    WLAN-Einstellungen) erhalten bleibt. Löschen Sie nur bei einer sauberen Erstinstallation.
+                </div>
 
                 <h3>Verbinden mit dem ESP32</h3>
                 <p>Nach der Firmwareinstallation wird der ESP32 als Zugangspunkt mit dem Namen "OCS2-XXXXX"
                     konfiguriert.</p>
                 <p>Verbinden Sie sich mit dem Zugangspunkt über Ihren Computer oder Ihr Smartphone und öffnen Sie diesen
-                    Link im Browser: <a href="https://192.168.4.1">https://192.168.4.1</a>. Sie sollten das
+                    Link im Browser: <a href="http://192.168.4.1">http://192.168.4.1</a>. Sie sollten das
                     Konfigurationswebinterface sehen.</p>
                 <div class="alert alert-warning" role="alert">
                     Wenn ein <strong>Mobiltelefon</strong> verwendet wird, stellen Sie sicher, dass die mobilen Daten

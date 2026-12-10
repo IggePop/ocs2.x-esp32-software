@@ -4,6 +4,19 @@ This project contains the software for the ESP32 on the OPEN-CNC-Shield 2.
 
 ## Howto install - Web flasher
 Visit the [Firmware installer page](https://timo1235.github.io/ocs2.x-esp32-software/) and follow the steps. No compiling etc required.
+The installer asks whether the device should be erased: choose **not to erase** to keep the configuration.
+
+## Firmware files
+Every build writes these files to `docs/firmware/`:
+
+| File | Flash address | Configuration |
+|---|---|---|
+| `ocs2_esp32_latest.bin` | `0x0` | **erased** (complete 4 MB image incl. empty file system) |
+| `ocs2_esp32_update_app_0x10000.bin` + `ocs2_esp32_update_otadata_0xe000.bin` | `0x10000` + `0xe000` | kept |
+| `ocs2_esp32_bootloader_0x1000.bin`, `ocs2_esp32_partitions_0x8000.bin` | `0x1000`, `0x8000` | kept (used by the web installer together with the two update files) |
+
+Example for an update with esptool that keeps the configuration:
+`esptool.py --chip esp32 write_flash 0xe000 ocs2_esp32_update_otadata_0xe000.bin 0x10000 ocs2_esp32_update_app_0x10000.bin`
 
 ## Howto install - VSCode - old way
 
@@ -54,6 +67,7 @@ ESP-NOW clients and statistics and the free memory after each startup step. The 
 ## latest
 - Pinned the PlatformIO platform to `espressif32 @ 6.10.0`, builds failed with newer platform versions
 - Added the diagnostics page `/diag` and a WiFi event log on the serial port
+- Web installer and firmware files keep the configuration on update (separate parts instead of the complete 4 MB image)
 - WiFi station mode: no endless waiting anymore, fallback hotspot after 20 s without connection, automatic reconnect
 - Fixed: in station mode the WiFi connection was dropped as soon as ESP-NOW started (MAC address change) and an additional open hotspot was started
 - Fixed: the host name was not applied, it is now also sanitized

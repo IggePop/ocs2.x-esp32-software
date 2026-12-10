@@ -1,15 +1,27 @@
 {
     "name": "OCS2 ESP32 Fimware",
     "version": "latest",
-    "new_install_prompt_erase": false,
+    "new_install_prompt_erase": true,
     "builds": [
         {
             "chipFamily": "ESP32",
             "improv": false,
             "parts": [
                 {
-                    "path": "firmware/ocs2_esp32_latest.bin",
-                    "offset": "0x0"
+                    "path": "firmware/ocs2_esp32_bootloader_0x1000.bin",
+                    "offset": 4096
+                },
+                {
+                    "path": "firmware/ocs2_esp32_partitions_0x8000.bin",
+                    "offset": 32768
+                },
+                {
+                    "path": "firmware/ocs2_esp32_update_otadata_0xe000.bin",
+                    "offset": 57344
+                },
+                {
+                    "path": "firmware/ocs2_esp32_update_app_0x10000.bin",
+                    "offset": 65536
                 }
             ]
         }
