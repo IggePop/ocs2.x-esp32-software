@@ -315,6 +315,7 @@ void IOCONTROL::initPCA9555() {
     DPRINTLN("IOControl: PCA9555 1 & 2 initialized");
     this->IOInitialized = true;
     GLOBAL.IOControlInitialized = true;
+    WIFIDIAG::memMark("IOControl initialized");
 }
 
 void IOCONTROL::loop() {}

@@ -18,6 +18,11 @@ bool PROTOCOL::serialConnected;
 uint32_t PROTOCOL::lastSerialPackageReceived;
 uint16_t PROTOCOL::serialConnectionTimeout_MS = 1000;
 HardwareSerial SerialPort(2);
+
+volatile uint32_t PROTOCOL::espNowSendOk         = 0;
+volatile uint32_t PROTOCOL::espNowSendFailed     = 0;
+volatile uint32_t PROTOCOL::espNowSendErrors     = 0;
+volatile esp_err_t PROTOCOL::lastEspNowSendError = ESP_OK;
 SerialTransfer myTransfer;
 
 void PROTOCOL::setup() {
@@ -37,6 +42,7 @@ void PROTOCOL::setup() {
             protocol->setupESPNOW();   // Call setupESPNOW of this instance
             protocol->setupSerial();   // Call setupSerial of this instance
             GLOBAL.protocolInitialized = true;
+            WIFIDIAG::memMark("protocol initialized");
             DPRINTLN("Protocol: initialized");
             vTaskDelete(NULL);   // Delete the task after setup
         }
@@ -185,7 +191,14 @@ bool PROTOCOL::addPeerIfNotExists(uint8_t *address) {
     return true;
 }
 
-esp_err_t PROTOCOL::sendMessageToClient(uint8_t *address, DATA_TO_CLIENT *data) { return esp_now_send(address, (uint8_t *) data, sizeof(DATA_TO_CLIENT)); }
+esp_err_t PROTOCOL::sendMessageToClient(uint8_t *address, DATA_TO_CLIENT *data) {
+    esp_err_t result = esp_now_send(address, (uint8_t *) data, sizeof(DATA_TO_CLIENT));
+    if (result != ESP_OK) {
+        PROTOCOL::espNowSendErrors++;
+        PROTOCOL::lastEspNowSendError = result;
+    }
+    return result;
+}
 
 // callback function that will be executed when data is received
 void PROTOCOL::onDataRecv(const uint8_t *address, const uint8_t *incomingData, int len) {
@@ -523,8 +536,28 @@ void PROTOCOL::updateClientData(CLIENT_DATA *client, DATA_TO_CONTROL *data, bool
 
 void PROTOCOL::onDataSent(const uint8_t *address, esp_now_send_status_t status) {
     if (status == ESP_NOW_SEND_SUCCESS) {
+        PROTOCOL::espNowSendOk++;
     } else {
+        PROTOCOL::espNowSendFailed++;
     }
+}
+
+String PROTOCOL::diagText() {
+    String t = "ESP-NOW clients: " + String(PROTOCOL::clientCount) + "\n";
+    for (byte i = 0; i < PROTOCOL::clientCount; i++) {
+        CLIENT_DATA *c = &PROTOCOL::clients[i];
+        t += "  " + String(PROTOCOL::getMacStrFromAddress(c->macAddress));
+        t += c->ignored ? "  ignored" : (c->active ? "  active " : "  timeout");
+        t += "  last seen " + String((millis() - c->lastSeen) / 1000) + " s ago\n";
+    }
+    t += "ESP-NOW sent:  ok " + String(PROTOCOL::espNowSendOk) + ", not acknowledged " + String(PROTOCOL::espNowSendFailed) +
+         ", send errors " + String(PROTOCOL::espNowSendErrors);
+    if (PROTOCOL::espNowSendErrors) {
+        t += " (last: " + String(esp_err_to_name(PROTOCOL::lastEspNowSendError)) + ")";
+    }
+    t += "\n";
+    t += "Serial panel:  " + String(PROTOCOL::isSerialConnected() ? "connected" : "not connected") + "\n";
+    return t;
 }
 
 char *PROTOCOL::getMacStrFromAddress(uint8_t *address) {

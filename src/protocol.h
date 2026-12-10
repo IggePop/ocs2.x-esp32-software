@@ -121,6 +121,14 @@ class PROTOCOL {
 
     static void onDataSent(const uint8_t *address, esp_now_send_status_t status);
     static void onDataRecv(const uint8_t *address, const uint8_t *incomingData, int len);
+    // Plain text overview of the ESP-NOW/serial clients and send statistics for the /diag page
+    static String diagText();
+
+    // ESP-NOW send statistics
+    static volatile uint32_t espNowSendOk;       // Delivery confirmed by the receiver (onDataSent)
+    static volatile uint32_t espNowSendFailed;   // Not acknowledged by the receiver (onDataSent)
+    static volatile uint32_t espNowSendErrors;   // esp_now_send() refused the message, e.g. TX buffer full
+    static volatile esp_err_t lastEspNowSendError;
 
   private:
     static esp_err_t sendMessageToClient(uint8_t *address, DATA_TO_CLIENT *data);

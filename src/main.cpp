@@ -19,14 +19,23 @@ void setup() {
     Serial.print("OCS2 ESP32 Firmware version: ");
     Serial.println(FIRMWARE_VERSION);
 
+    wifiDiag.setup();
+    WIFIDIAG::memMark("boot");
+
     // start config manager first - this loads all configuration
     configManager.setup();
+    WIFIDIAG::memMark("configManager.setup");
     versionManager.setup();
+    WIFIDIAG::memMark("versionManager.setup");
     ioControl.setup();
+    WIFIDIAG::memMark("ioControl.setup");
     protocol.setup();
+    WIFIDIAG::memMark("protocol.setup");
 
     grblJogging.setup();
+    WIFIDIAG::memMark("grblJogging.setup");
     stepperControl.setup();
+    WIFIDIAG::memMark("stepperControl.setup");
 
     // DPRINT("Packagesize DATA_TO_CONTROL in bytes: ");
     // DPRINTLN(sizeof(DATA_TO_CONTROL));
@@ -34,4 +43,7 @@ void setup() {
     // DPRINTLN(sizeof(DATA_TO_CLIENT));
 }
 
-void loop() { configManager.loop(); }
+void loop() {
+    configManager.loop();
+    wifiDiag.loop();
+}

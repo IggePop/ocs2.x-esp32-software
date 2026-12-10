@@ -45,6 +45,7 @@
 #include <protocol.h>
 #include <steppercontrol.h>
 #include <versionManager.h>
+#include <wifiDiag.h>
 // #include <uiHandler.h>
 
 // Testing CPU utilization

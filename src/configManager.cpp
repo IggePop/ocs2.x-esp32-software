@@ -149,9 +149,12 @@ void CONFIGMANAGER::startWiFi() {
             server.on("/d", []() {   // Append dump handler
                 conf.dump(&server);
             });
+            // Plain text diagnostics, reachable without login, shows no passwords
+            server.on("/diag", HTTP_GET, []() { server.send(200, "text/plain", wifiDiag.statusText()); });
             server.onNotFound([configManager]() { configManager->handleNotFound(); });
             conf.setup(server, false);
             server.begin();
+            WIFIDIAG::memMark("web server started");
             DPRINTLN("ConfigManager: HTTP server started");
 
             vTaskDelay(100);
