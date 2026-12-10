@@ -315,6 +315,6 @@ void CONFIGMANAGER::printMainConfig() {
     DPRINTLN("------------------------------------");
     DPRINTLN("WiFi Configuration: ");
     DPRINTLN("SSID: \t\t\t" + mainConfig.wifiConfig.ssid);
-    DPRINTLN("Password: \t\t\t" + mainConfig.wifiConfig.pass);
+    DPRINTLN(String("Password: \t\t\t") + (mainConfig.wifiConfig.pass.isEmpty() ? "(empty)" : "***"));
     DPRINTLN("Hostname: \t\t\t" + String(mainConfig.wifiConfig.hostname));
 }
