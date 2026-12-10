@@ -42,6 +42,8 @@ void CONFIGMANAGER::setup() {
     conf.setRemotUpdateCallback([](String key) { Serial.println("Key: " + key + " changed"); });
     conf.setAuthCallback(CONFIGMANAGER::checkWebAuth);
     conf.setValidateCallback(CONFIGMANAGER::validateConfigValue);
+    conf.pageTitle  = APP_NAME;
+    conf.pageHeader = APP_NAME;
 
     if (!conf.valid()) {
         DPRINTLN("ConfigManager: No valid config file found, using default values");
@@ -116,6 +118,8 @@ void CONFIGMANAGER::setup() {
     mainConfig.security.hotspotPass  = conf["Hotspot_Pass"];
     mainConfig.security.webUser      = conf["Web_User"].isEmpty() ? String("admin") : conf["Web_User"];
     mainConfig.security.webPass      = conf["Web_Pass"];
+    conf.pageTitle  = mainConfig.wifiConfig.hostname + " - " + APP_NAME;
+    conf.pageHeader = String(APP_NAME) + " <span>&middot; " + mainConfig.wifiConfig.hostname + "</span>";
     mainConfig.security.recoveryMode = false;
     this->recoveryPending            = isRecoveryButtonPressed();
 

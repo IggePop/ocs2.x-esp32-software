@@ -58,8 +58,8 @@ PROGMEM const char CONFIGASSIST_HTML_UPLOAD[] = R"=====(
 <div style="text-align:center;"><h3>Select a config file to upload to the device</h3></div>
 <div style="text-align:center;">
   <form action='/fupl' method='post' enctype='multipart/form-data'>
-  <input class='buttons' style='width:40%' type='file' name='fupload' id='fupload' value=''><br>
-  <br><button class='buttons' style='width:10%' type='submit'>Upload File</button><br><br>
+  <input class='buttons' type='file' name='fupload' id='fupload' value=''><br>
+  <br><button class='buttons' type='submit'>Upload File</button><br><br>
   [&nbsp;<a href='/cfg'>Back</a>&nbsp;]<br><br>
 </div>
 </body>
@@ -274,350 +274,104 @@ checKFirmware("{FIRMWARE_URL}")
 #endif
 
 // Template for header, begin of the config form
+// Look like the ESP32 panel webinterface: small corners, strong contrast, light/dark mode from the device setting,
+// one row per setting, each section is one block, section navigation directly below the title bar.
 PROGMEM const char CONFIGASSIST_HTML_CSS[] =R"=====(
 <style>
-:root {
-  --bg-table-stripe: #f6f6f5;
-  --b-table: #999a9b47;
-  --caption: darkgray;
-}
-body {
-  font-family: Arial, Helvetica, sans-serif;
-}
-.column {
-  float: center;
-  width: 100%;
-  padding: 0 10px;
-  box-sizing: border-box;
-  margin-top: 10px;
-}
-.row {
-  margin: 0 -5px;
-}
-.row:after {
-  content: "";
-  display: table;
-  clear: both;
-}
-.column .card.closed {
-  height: 26px;
-  overflow: hidden;
-}
-.column .card.closed h3 {
-  color:  darkgray;
-}
-.card {
-  border: 1px solid #cbcaca;
-  box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.2);
-  padding: 10px;
-  text-align: center;
-  background-color: #ffffff;
-  margin-bottom: 8px;
-  border-radius: 5px;
-}
-.card h3,
-.card .toggle h3{
-  margin:2px;
-  color: darkslategray
-  background-color: whitesmoke;
-}
-.card h3:hover{
-  color: #3f51b5;
-  cursor: pointer;
-  background-color: cornsilk;
-}
-.card h2{
-  margin-top:2px;
-  margin-bottom:8px;
-  color: var(--caption);
-}
-.container {
-  display: flex;
-  justify-content: center;
-  flex-direction: row;
-}
-table {
-  width: 100%;
-}
-table th, table td {
-  padding: .325em;
-  border: 1px solid var(--b-table);
-}
-tbody tr:nth-of-type(2n+1) {
-  background-color: var(--bg-table-stripe)
-}
-.card-header{
-  margin-bottom: 15px;
-}
-.card-header:hover {
-  background-color: #f7fafa;
-}
-.card-body {
-}
-.card-key {
-  text-align: right;
-  font-weight: 800;
-  width: 25%;
-}
-.card-val {
-  text-align: left;
-  width: 25%;
-}
-.card-val-ctrl{
-  position: relative;
-  display: flex;
-  flex-wrap: nowrap;
-  line-height: var(--elmDbl);
-  margin-top: var(--elmHalf);
-}
-.card-lbl {
-  text-align: left;
-  font-style: italic;
-  font-size: .8em;
-  max-width: 450px;
-  overflow-wrap: anywhere;
-}
-button {
-  background-color: #fff;
-  border: 1px solid #d5d9d9;
-  border-radius: 4px;
-  box-shadow: rgb(213 217 217 / 50%) 0 2px 5px 0;
-  box-sizing: border-box;
-  font-weight: 900;
-  color: #0f1111;
-  cursor: pointer;
-  display: inline-block;
-  padding: 0 10px 0 11px;
-  margin: 2px;
-  line-height: 29px;
-  position: relative;
-  text-align: center;
-  vertical-align: middle;
-}
-button:hover {
-  background-color: #f7fafa;
-}
-
-.accordBtt {
-    background-image:url('data:image/svg+xml,\00003csvg focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">\00003cpath fill="%2370757a" d="M16.59 8.59L12 13.17 7.41 8.59 6 10l6 6 6-6z">\00003c/path>\00003c/svg>');
-    display: inline-block;
-    height: 28px;
-    width: 28px;
-    position: relative;
-    float: right;
-    margin-top: -34px;
-    margin-right: 30px;
-    cursor: pointer;
-        font-size: medium;
-    font-weight: normal;
-}
-
-.accordBtt.closed{
-    transform: rotateZ(0deg);
-    transition: transform 200ms ease-in-out;
-}
-.accordBtt.open{
-    transform: rotateZ(180deg);
-    transition: transform 200ms ease-in-out;
-}
-
-/* Responsive columns */
-@media screen and (max-width: 600px) {
-  .column {
-    width: 100%;
-    display: block;
-    margin-bottom: 20px;
-    margin-top: 2px;
-  }
-  table {
-    border: 0;
-  }
-  table tr {
-    display: block;
-    margin-bottom: 0.125em;
-  }
-  table td {
-    display: block;
-    font-size: 0.8em;
-    text-align: right;
-  }
-  table td:last-child {
-    border-bottom: 0;
-  }
-  .card-key{
-    text-align: left;
-    width:auto;
-  }
-  .card-val{
-    width:auto;
-  }
-}
+:root{--bg:#dde3ea;--surface:#fff;--text:#0f172a;--muted:#475569;--border:#b8c2cf;--input:#fff;--accent:#1d4ed8;--accent-text:#fff;
+--danger:#c81e1e;--radius:6px;--radius-sm:4px;--shadow:0 1px 3px rgba(15,23,42,.18);color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#020617;--surface:#1e293b;--text:#f8fafc;--muted:#cbd5e1;--border:#64748b;--input:#0f172a;
+--accent:#3b82f6;--shadow:0 1px 3px rgba(0,0,0,.6);color-scheme:dark}}
+*{box-sizing:border-box}
+html{font-size:15px}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+line-height:1.45;-webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+.topbar{position:sticky;top:0;z-index:10;background:var(--surface);box-shadow:var(--shadow)}
+.topbar-in{max-width:1100px;margin:0 auto;height:52px;padding:0 20px;display:flex;align-items:center;gap:12px}
+.topbar h2{margin:0;font-size:1.35rem;font-weight:650;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar h2 span{color:var(--muted);font-weight:500}
+#secnav{position:sticky;top:52px;z-index:9;max-width:1060px;margin:0 auto;display:flex;flex-wrap:wrap;gap:6px;padding:6px;
+background:var(--surface);border:1px solid var(--border);border-top:0;border-radius:0 0 var(--radius) var(--radius);box-shadow:var(--shadow)}
+#secnav:empty{display:none}
+#secnav a{flex:none;color:var(--muted);font-weight:600;text-decoration:none;padding:7px 14px;border-radius:var(--radius-sm);white-space:nowrap}
+#secnav a:hover{color:var(--text);background:var(--bg)}
+#secnav a.active{background:var(--accent);color:var(--accent-text)}
+.container{max-width:1100px;margin:0 auto;padding:20px 20px 40px}
+.row,.column{margin:0;padding:0;width:auto}
+.card{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);
+margin:0 0 22px;padding:0;text-align:left;scroll-margin-top:110px}
+.card-header{padding:10px 16px;border-bottom:1px solid var(--border);cursor:pointer;user-select:none;display:flex;align-items:center}
+.card-header h3{margin:0;flex:1;font-size:.9rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.card-header:after{content:"";width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 4px 0;
+transition:transform .2s}
+.card.closed .card-header{border-bottom:0}
+.card.closed .card-header:after{transform:rotate(-45deg);margin-top:0}
+.card.closed .card-body{display:none}
+.card-header:hover h3{color:var(--text)}
+table{width:100%;border-collapse:collapse}
+tr{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);grid-template-areas:"key val" "lbl val";column-gap:20px;
+align-items:center;padding:10px 16px;border-top:1px solid var(--border)}
+tr:first-child{border-top:0}
+td{padding:0;border:0;display:block}
+.card-key{grid-area:key;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.75rem;color:var(--muted);overflow-wrap:anywhere}
+.card-val{grid-area:val}
+.card-lbl{grid-area:lbl;font-size:.9rem;color:var(--muted);overflow-wrap:anywhere}
+.card-lbl strong{color:var(--text);font-weight:600}
+.card-lbl span[id$="_GRP"]{float:right;margin-left:8px}
+.card-lbl span[id$="_GRP"] input{height:auto;min-width:0;width:auto;margin:0 4px 0 0;vertical-align:middle}
+.card-val-ctrl{position:relative;display:flex;align-items:center;gap:8px}
+input,select,textarea{width:100%;min-width:0;height:38px;padding:0 10px;font:inherit;color:var(--text);background:var(--input);
+border:1px solid var(--border);border-radius:var(--radius-sm);transition:border-color .15s,box-shadow .15s}
+textarea{height:auto;padding:8px 10px}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,.35)}
+input::placeholder{color:var(--muted);opacity:.8}
+button{background:var(--accent);color:var(--accent-text);border:0;border-radius:var(--radius-sm);padding:9px 16px;font:inherit;font-weight:600;
+cursor:pointer;margin:0;transition:filter .15s,transform .05s}
+button:hover{filter:brightness(1.08)}
+button:active{transform:scale(.97);filter:brightness(.92)}
+button[name=_RBT],button[name=_RST]{background:var(--danger)}
+.card:has(>button){display:flex;flex-wrap:wrap;gap:8px;padding:14px 16px}
+#msg{color:var(--muted)!important}
+.accordBtt{width:34px;height:34px;flex:none;cursor:pointer;border-radius:var(--radius-sm);position:relative}
+.accordBtt:hover{background:var(--bg)}
+.accordBtt:before,.accordBtt:after{content:"";position:absolute;left:11px;width:10px;height:10px;border:solid var(--muted);border-width:0 2px 2px 0;
+transform:rotate(45deg);transition:transform .2s}
+.accordBtt:before{top:6px}.accordBtt:after{top:13px}
+.accordBtt.open:before,.accordBtt.open:after{transform:rotate(-135deg)}
+.accordBtt.open:before{top:11px}.accordBtt.open:after{top:18px}
+/* Simple pages: upload, firmware upgrade, messages */
+body>div[style*="text-align:center"],body>div[style*="text-align: center"]{max-width:600px;margin:20px auto;padding:0 20px}
+body>div form{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
+progress{width:100%!important;height:12px!important;accent-color:var(--accent)}
+@media (max-width:1100px){#secnav{margin:0 20px}}
+@media (max-width:700px){.topbar-in,.container{padding-left:10px;padding-right:10px}
+#secnav{margin:0 10px;flex-wrap:nowrap;overflow-x:auto}
+tr{grid-template-columns:1fr;grid-template-areas:"key" "lbl" "val";row-gap:4px}
+.card-val{margin-top:4px}}
 </style>)=====";
 // Html controls
 PROGMEM const char CONFIGASSIST_HTML_CSS_CTRLS[] = R"=====(
 <style>
-:root {
-/* colors used on web page - see https://www.w3schools.com/colors/colors_names.asp */
---toggleActive: lightslategrey;
---toggleInactive: lightgray;
---sliderBodyBackground: darkgray;
---sliderText: black;
---sliderThumb: lightgray;
---sliderBackground: WhiteSmoke;
-
-/* element sizes, 1rem represents the font size of the root element */
---elmSize: 1rem;
---elmHalf: calc(var(--elmSize) / 2);
---elmQuart: calc(var(--elmSize) / 4);
---elmDbl: calc(var(--elmSize) * 2);
---inputHeight: calc(var(--elmSize) * 1.5);
-}
-input {
-  min-width: calc(var(--elmSize) * 11);
-  height: var(--inputHeight);
-  border-radius: var(--elmQuart);
-  border: 1px solid gray;
-  width: 99%
-}
-
-textarea {
-  min-width: calc(var(--elmSize) * 11);
-  border-radius: var(--elmQuart);
-  border: 1px solid gray;
-  width: 99%
-}
-
-input[type=range] {
-  -webkit-appearance: none;
-  width: 99%;
-  height: calc(var(--elmHalf) * 3/4);
-  background: var(--sliderBodyBackground);
-  cursor: pointer;
-  margin-top: calc(var(--elmSize) * 3/4);
-  min-width: calc(var(--elmSize) * 8);
-  border: 1px solid lightgray;
-}
-
-input[type=range]:focus {
-  outline: 0;
-  border: 1px solid gray;
-}
-
-input[type=range]::-webkit-slider-runnable-track {
-  width: 99%;
-  height: 2px;
-  cursor: pointer;
-  background: var(--sliderBackground);
-  border-radius: var(--elmHalf);
-}
-
-input[type=range]::-webkit-slider-thumb {
-  height: calc(var(--elmSize) * 1.1);
-  width: calc(var(--elmSize) * 1.1);
-  border-radius: 50%;
-  background: var(--sliderThumb);
-  cursor: pointer;
-  -webkit-appearance: none;
-  margin-top: calc(-1.1 * var(--elmHalf));
-}
-
-input[type=range]:focus::-webkit-slider-runnable-track {
-  background: var(--sliderBackground);
-}
-
-.range-value{
-  position: absolute;
-  top: -60%;
-}
-
-.range-value span{
-  width: var(--elmDbl);
-  height: var(--elmSize);
-  line-height: var(--elmSize);
-  text-align: center;
-  background: var(--sliderThumb);
-  color: var(--sliderText);
-  font-size: calc(var(--elmSize) * 0.9);
-  font-weight: bold;
-  display: block;
-  position: absolute;
-  left: 50%;
-  transform: translate(-50%, 0);
-  border-radius: var(--elmQuart);
-  top: var(--elmHalf);
-}
-
-.range-max,.range-min {
-  display: inline-block;
-  padding: 0 var(--elmQuart);
-}
-
-/* checkbox toggle switch slider */
-.switch {
-  position: relative;
-  display: inline-block;
-  width: calc(var(--elmSize) * 1.9);
-  height: calc(var(--elmSize) * 1.3);
-  /*top: var(--elmHalf);*/
-}
-
-.switch input {
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-
-.slider {
-  position: absolute;
-  border-radius: var(--elmSize);
-  cursor: pointer;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: var(--toggleInactive);
-  width: calc(var(--elmSize) * 2.3);
-  transition: .4s;
-  width: 100%
-}
-
-.slider:before {
-  position: absolute;
-  border-radius: 50%;
-  content: "";
-  height: var(--elmSize);
-  width: var(--elmSize);
-  left: var(--elmQuart);
-  top: calc(var(--elmQuart)*.5);
-  background: var(--sliderBackground);
-  transition: .4s;
-}
-
-input:checked + .slider {
-  background-color: var(--toggleActive);
-}
-input:focus + .slider {
-  outline: auto;
-}
-
-input:checked + .slider:before {
-  transform: translateX(calc(var(--elmSize) * 0.5));
-}
-
-select {
-  outline: 0;
-  min-width: calc(var(--elmSize) * 11);
-  border-radius: var(--elmQuart);
-  height: var(--inputHeight);
-  margin-top: 2px;
-  width: 99%
-}
-select:focus{
-  outline: auto;
-}
-.selectField {
-  height: var(--inputHeight);
-}
+/* toggle switch */
+.switch{position:relative;display:inline-block;width:48px;height:28px;flex:none}
+.switch input{opacity:0;width:0;height:0;min-width:0;position:absolute}
+.slider{position:absolute;inset:0;border-radius:999px;cursor:pointer;background:var(--border);transition:background .2s}
+.slider:before{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;
+box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+input:checked+.slider{background:var(--accent)}
+input:checked+.slider:before{transform:translateX(20px)}
+input:focus-visible+.slider{box-shadow:0 0 0 3px rgba(59,130,246,.35)}
+/* range */
+input[type=range]{-webkit-appearance:none;appearance:none;height:6px;padding:0;border:0;border-radius:999px;background:var(--border);flex:1;
+accent-color:var(--accent)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--accent);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:var(--accent);cursor:pointer}
+.range-min,.range-max{color:var(--muted);font-size:.85rem}
+.range-value{position:absolute;top:-22px}
+.range-value span{display:block;position:absolute;left:50%;transform:translateX(-50%);padding:0 6px;border-radius:var(--radius-sm);
+background:var(--accent);color:var(--accent-text);font-size:.8rem;font-weight:600;white-space:nowrap}
+.selectField{height:38px}
 </style>)=====";
 
 PROGMEM const char CONFIGASSIST_HTML_SCRIPT[] = R"=====(
@@ -1002,13 +756,14 @@ PROGMEM const char CONFIGASSIST_HTML_INPUT_RANGE[] = R"=====(
 PROGMEM const char CONFIGASSIST_HTML_BODY[] = R"=====(
 </head>
 <body>
+<div class="topbar"><div class="topbar-in">
+  <h2>{host_name}</h2>
+  <div title="Collapse / Expand all" id="toggleAcord" class="accordBtt closed"></div>
+</div></div>
+<nav id="secnav"></nav>
 <div class="container">
   <div class="row">
-    <div class="column">
-      <div class="card">
-        <h2><font style="color: darkblue;">{host_name}</font> config</h2>
-        <div title="Colapse / Expand" id="toggleAcord" class="accordBtt closed"></div>
-      </div>)=====";
+    <div class="column">)====="; 
 
 // Template for one line start
 PROGMEM const char CONFIGASSIST_HTML_LINE_S[] = R"=====(
@@ -1057,11 +812,32 @@ PROGMEM const char CONFIGASSIST_HTML_END[] = R"=====(
         <!--extraButtons-->
      </div> <!-- card -->
     </div> <!-- column -->
-  </br>
-  <center><small id="msg" style="color: lightgray;">ConfigAssist Ver: {appVer}</small></center>
-  </br>
+  <center><small id="msg">ConfigAssist Ver: {appVer}</small></center>
   </div> <!-- row -->
 </div> <!-- container -->
+<script>
+// Section navigation below the title bar (like the tabs of the panel webinterface)
+(function(){
+  const nav = document.getElementById("secnav");
+  const links = [];
+  document.querySelectorAll(".card-header h3").forEach((h, i) => {
+    const card = h.closest(".card");
+    card.id = "sec" + i;
+    const a = document.createElement("a");
+    a.href = "#sec" + i; a.textContent = h.textContent;
+    a.addEventListener("click", () => card.classList.remove("closed"));
+    nav.appendChild(a); links.push([a, card]);
+  });
+  const mark = () => {
+    let cur = links.length ? links[0][0] : null;
+    links.forEach(([a, c]) => { if (c.getBoundingClientRect().top < 130) cur = a; });
+    // At the end of the page the last sections can not scroll to the top
+    if (links.length && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) cur = links[links.length - 1][0];
+    links.forEach(([a]) => a.classList.toggle("active", a === cur));
+  };
+  window.addEventListener("scroll", mark, {passive: true}); mark();
+})();
+</script>
 </body>
 </html>
 )=====";

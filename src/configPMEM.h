@@ -274,7 +274,7 @@ Security:
       label: <strong>Login password</strong> for this webinterface (6-64 characters). Without a password there is no login.
         Active after a restart. The diagnostics page /diag is reachable without login and shows no passwords.<br>
         <strong>Password forgotten?</strong> Press the function button (OCS2 Mini) or connect ESP32_D34 to GND (OCS2)
-        while switching on and release it within 10 seconds: this session runs without login and with an open hotspot.
+        while switching on and release it within 10 seconds. Then this session runs without login and with an open hotspot.
       default:
 )~";   // VARIABLES_DEF_YAML
 

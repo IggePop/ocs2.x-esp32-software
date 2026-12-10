@@ -934,6 +934,7 @@ void ConfigAssist::handleNotFound(){
 // Send html upload page to client
 void ConfigAssist::sendHtmlUploadPage(){
   String out(CONFIGASSIST_HTML_START);
+  out += CONFIGASSIST_HTML_CSS; // same look as the config page
   out.replace("{title}", "Upload to spiffs");
   out += CONFIGASSIST_HTML_UPLOAD;
   _server->setContentLength(CONTENT_LENGTH_UNKNOWN);
@@ -945,6 +946,7 @@ void ConfigAssist::sendHtmlUploadPage(){
 // Send html OTA upload page to client
 void ConfigAssist::sendHtmlOtaUploadPage(){
   String out(CONFIGASSIST_HTML_START);
+  out += CONFIGASSIST_HTML_CSS; // same look as the config page
   out.replace("{title}", "Upload a new firmware");
   out += CONFIGASSIST_HTML_OTAUPLOAD;
   _server->setContentLength(CONTENT_LENGTH_UNKNOWN);
@@ -956,6 +958,7 @@ void ConfigAssist::sendHtmlOtaUploadPage(){
 // Send html OTA upload page to client
 void ConfigAssist::sendHtmlFirmwareCheckPage(){
   String out(CONFIGASSIST_HTML_START);
+  out += CONFIGASSIST_HTML_CSS; // same look as the config page
   out.replace("{title}", "Check firmware");
   _server->setContentLength(CONTENT_LENGTH_UNKNOWN);
   _server->sendContent(out);
@@ -1037,6 +1040,7 @@ void ConfigAssist::handleFileUpload(){
   }else if (uploadfile.status == UPLOAD_FILE_END){
     String msg = "";
     String out(CONFIGASSIST_HTML_START);
+  out += CONFIGASSIST_HTML_CSS; // same look as the config page
     out += CONFIGASSIST_HTML_MESSAGE;
     out.replace("{url}", "/cfg");
     out.replace("{refresh}", "9000");
@@ -1242,6 +1246,7 @@ void ConfigAssist::handleFormRequest(WEB_SERVER * server){
     //Reboot esp
     if (server->hasArg(F("_RBT"))) {
         String out(CONFIGASSIST_HTML_START);
+  out += CONFIGASSIST_HTML_CSS; // same look as the config page
         out += CONFIGASSIST_HTML_MESSAGE;
         String timestamp = server->arg("_TS");
         bool reboot = true;
@@ -1307,7 +1312,7 @@ void ConfigAssist::sendHtmlEditPage(WEB_SERVER * server){
   String out = "";
   out.reserve(2048);
   out = String(CONFIGASSIST_HTML_START);
-  out.replace("{title}", "Configuration for " + getHostName());
+  out.replace("{title}", pageTitle != "" ? pageTitle : "Configuration for " + getHostName());
   server->sendContent(out);
   server->sendContent(CONFIGASSIST_HTML_CSS);
   server->sendContent(CONFIGASSIST_HTML_CSS_CTRLS);
@@ -1338,7 +1343,7 @@ void ConfigAssist::sendHtmlEditPage(WEB_SERVER * server){
   server->sendContent("</script>");
 
   out = String(CONFIGASSIST_HTML_BODY);
-  out.replace("{host_name}", getHostName());
+  out.replace("{host_name}", pageHeader != "" ? pageHeader : getHostName());
   if(_displayType == ConfigAssistDisplayType::AllClosed)
     out.replace("accordBtt closed", "accordBtt open");
   server->sendContent(out);
@@ -1376,7 +1381,7 @@ String ConfigAssist::getTimeSyncScript(){
 
 // Get html custom message page
 String ConfigAssist::getMessageHtml(){
-  return String(CONFIGASSIST_HTML_START) + String(CONFIGASSIST_HTML_MESSAGE);
+  return String(CONFIGASSIST_HTML_START) + String(CONFIGASSIST_HTML_CSS) + String(CONFIGASSIST_HTML_MESSAGE);
 }
 
 // Is string numeric

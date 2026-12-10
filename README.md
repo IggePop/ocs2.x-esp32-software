@@ -89,6 +89,7 @@ ESP-NOW clients and statistics and the free memory after each startup step. The 
 - Added the diagnostics page `/diag` and a WiFi event log on the serial port
 - Web installer and firmware files keep the configuration on update (separate parts instead of the complete 4 MB image)
 - Login and hotspot password (section "Security"), recovery mode with the function button
+- New look of the webinterface like the ESP32 panel: light/dark mode from the device setting, one row per setting, section navigation
 - Passwords are no longer sent to the webinterface; `+`, `%`, `&` and `#` in passwords were changed when saving
 - Firmware update over WiFi: `/ota` checks the file, shows readable errors and restarts the mainboard by itself; `pio run -e OCS2-ESP32-OTA -t upload` uploads via `/ota`
 - WiFi station mode: no endless waiting anymore, fallback hotspot after 20 s without connection, automatic reconnect
