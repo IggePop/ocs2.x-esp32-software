@@ -42,6 +42,16 @@ The webinterface is then reachable at `http://<hostname>.local` (default `http:/
 - The mainboard uses its ESP-NOW MAC address `5E:00:00:00:<custom byte>:01` in the WiFi network as well, so the router may assign a different IP address than before.
 - ESP-NOW uses the channel of the router. The ESP32 Panel has to use the same channel - easiest is to connect it to the same WiFi network.
 
+#### Security
+In the section "Security" of the webinterface (active after a restart):
+- **Login** (user, empty = `admin`, password 6-64 characters): protects all pages incl. firmware upload and configuration backup.
+  Only the diagnostics page `/diag` is reachable without login, it shows no passwords. Without a password there is no login.
+- **Hotspot password** (WPA2, 8-63 characters). Empty = open hotspot.
+- Passwords are never sent to the browser. Leave a password field empty to keep the stored password, use "Remove stored password" to delete it.
+- **Password forgotten?** Press the function button (OCS2 Mini) or connect `ESP32_D34` to GND (OCS2) while switching on and
+  release it within 10 seconds: this session runs without login and with an open hotspot (also if the webinterface is disabled).
+  A pin that stays LOW (e.g. board only powered via USB) does not activate this mode.
+
 #### Firmware update over WiFi
 - Webinterface: open `http://<ip>/ota` (button "Upgrade" in the configuration page) and select
   `ocs2_esp32_update_app_0x10000.bin`. The configuration is kept, the mainboard restarts itself after the upload.
@@ -78,6 +88,8 @@ ESP-NOW clients and statistics and the free memory after each startup step. The 
 - Pinned the PlatformIO platform to `espressif32 @ 6.10.0`, builds failed with newer platform versions
 - Added the diagnostics page `/diag` and a WiFi event log on the serial port
 - Web installer and firmware files keep the configuration on update (separate parts instead of the complete 4 MB image)
+- Login and hotspot password (section "Security"), recovery mode with the function button
+- Passwords are no longer sent to the webinterface; `+`, `%`, `&` and `#` in passwords were changed when saving
 - Firmware update over WiFi: `/ota` checks the file, shows readable errors and restarts the mainboard by itself; ArduinoOTA only in the developer build `OCS2-ESP32-OTA`
 - WiFi station mode: no endless waiting anymore, fallback hotspot after 20 s without connection, automatic reconnect
 - Fixed: in station mode the WiFi connection was dropped as soon as ESP-NOW started (MAC address change) and an additional open hotspot was started

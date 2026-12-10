@@ -705,8 +705,7 @@ document.addEventListener('DOMContentLoaded', function (event) {
   // Add password view handlers
   $$('input[type=password]').forEach(el => {
     el.addEventListener('keyup', function (event) {
-      var no = getKeyNo(event.target.name);
-      const passV = $('#_PASS_VIEW' + no + "_GRP");
+      const passV = $('#_PASS_VIEW_' + event.target.name + "_GRP");
       if(passV)
         passV.style.display = "block";
     });
@@ -775,7 +774,8 @@ document.addEventListener('DOMContentLoaded', function (event) {
   async function updateKey(key, value) {
     if(value == null ) return;
     const baseHost = document.location.origin;
-    var url = baseHost + "/cfg?" + key + "=" + value
+    // encodeURIComponent: '&', '#', '+' and '%' in values (e.g. passwords) must reach the device unchanged
+    var url = baseHost + "/cfg?" + encodeURIComponent(key) + "=" + encodeURIComponent(value)
 
     if (key=="_RBT"){
       let nowUTC = Math.floor(new Date().getTime() / 1000);
@@ -786,10 +786,16 @@ document.addEventListener('DOMContentLoaded', function (event) {
     //console.log("Request ", url);    
     if (typeof abortScan === 'function')  abortScan();
     
-    const response = await fetch(encodeURI(url));
+    const response = await fetch(url);
     if (!response.ok){
       const html = await response.text();
       if(html!="") $('#msg').innerHTML = html;
+      // Rejected values (e.g. a too short password) were not saved
+      if(html.startsWith("ERROR:")){
+        alert(html);
+        const el = document.getElementsByName(key)[0];
+        if(el && el.type == "password") el.value = "";
+      }
     }else if(key=="_RST"){
       const html = await response.text();
       if(html.startsWith("OK:"))

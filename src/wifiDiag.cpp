@@ -198,6 +198,7 @@ String WIFIDIAG::statusText() {
     }
     t += "\n";
     t += "Hotspot clients: " + String(WiFi.softAPgetStationNum()) + " now, joins " + String(apClientJoins) + ", leaves " + String(apClientLeaves) + "\n";
+    t += CONFIGMANAGER::securityDiagText();
     t += "\n" + PROTOCOL::diagText();
     t += "\nMemory during startup (free heap / largest block / tasks, change to previous step):\n";
     portENTER_CRITICAL(&memMarkMux);

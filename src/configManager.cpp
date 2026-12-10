@@ -31,7 +31,8 @@ OCS2_CONFIG mainConfig = {{BOARD_TYPE::undefined, 0, 0},   // VersionInfo
                               {false, AXIS::z, 5, true, AS_STATES::none, 10, AXIS::c, 6, true, AS_STATES::none, 10, 1600, 32, 20, false}    // 3.
                           },
                           true,                            // ENABLE_WEB_INTERFACE
-                          { "", "", "OCS2"}
+                          { "", "", "OCS2"},
+                          { "", "admin", "", false }
                           };
 
 bool CONFIGMANAGER::startConfigHotspot = false;
@@ -42,6 +43,8 @@ void CONFIGMANAGER::setup() {
 
     conf.setDisplayType(ConfigAssistDisplayType::AllOpen);
     conf.setRemotUpdateCallback([](String key) { Serial.println("Key: " + key + " changed"); });
+    conf.setAuthCallback(CONFIGMANAGER::checkWebAuth);
+    conf.setValidateCallback(CONFIGMANAGER::validateConfigValue);
 
     if (!conf.valid()) {
         DPRINTLN("ConfigManager: No valid config file found, using default values");
@@ -111,7 +114,19 @@ void CONFIGMANAGER::setup() {
         mainConfig.wifiConfig.hostname = sanitizeHostname(conf["WiFi_Hostname"]);
     }
 
+    // Copied once: changed passwords are active after a restart, so a typed but not yet tested password
+    // can not lock out the current session
+    mainConfig.security.hotspotPass  = conf["Hotspot_Pass"];
+    mainConfig.security.webUser      = conf["Web_User"].isEmpty() ? String("admin") : conf["Web_User"];
+    mainConfig.security.webPass      = conf["Web_Pass"];
+    mainConfig.security.recoveryMode = false;
+    this->recoveryPending            = isRecoveryButtonPressed();
+
     printMainConfig();
+    if (this->recoveryPending) {
+        DPRINTLN("ConfigManager: function button pressed at startup - release it within " + String(RECOVERY_RELEASE_TIMEOUT_MS / 1000) +
+                 " s for the recovery mode (no login, open hotspot)");
+    }
     if (!mainConfig.enableWebInterface) {
         return;
     }
@@ -120,6 +135,7 @@ void CONFIGMANAGER::setup() {
 }
 
 void CONFIGMANAGER::loop() {
+    this->handleRecoveryButton();
     if (functionButtonPressedFlag) {
         functionButtonPressedFlag = false;
         if (this->wifiStartRequested) {
@@ -224,6 +240,90 @@ void CONFIGMANAGER::setupArduinoOTA() {
 #endif
 }
 
+// Login for all pages of the webinterface except /diag. No password configured or recovery mode: no login.
+bool CONFIGMANAGER::checkWebAuth(bool sendChallenge) {
+    const SECURITY_CONFIG &s = mainConfig.security;
+    if (s.recoveryMode || s.webPass.isEmpty()) {
+        return true;
+    }
+    if (server.authenticate(s.webUser.c_str(), s.webPass.c_str())) {
+        return true;
+    }
+    if (sendChallenge) {
+        server.requestAuthentication(BASIC_AUTH, "OCS2", "Login required");
+    }
+    return false;
+}
+
+// Checks values from the webinterface before they are stored. Returns an error message or an empty string.
+// Empty password fields never reach this function, they keep the stored password.
+String CONFIGMANAGER::validateConfigValue(const String &key, const String &val) {
+    if (key == "Hotspot_Pass" && (val.length() < 8 || val.length() > 63)) {
+        return "The hotspot password needs 8-63 characters (WPA2). It was not saved.";
+    }
+    if (key == "Web_Pass" && (val.length() < 6 || val.length() > 64)) {
+        return "The login password needs 6-64 characters. It was not saved.";
+    }
+    if (key == "Web_User" && (val.length() > 32 || val.indexOf(':') >= 0)) {
+        return "The login user can have up to 32 characters and no ':'. It was not saved.";
+    }
+    if (key == "WiFi_Pass" && val.length() > 64) {
+        return "The WiFi password can have up to 64 characters. It was not saved.";
+    }
+    return "";
+}
+
+// Activates the recovery mode when the function button, pressed at startup, is released in time
+void CONFIGMANAGER::handleRecoveryButton() {
+    if (!this->recoveryPending) {
+        return;
+    }
+    if (millis() > RECOVERY_RELEASE_TIMEOUT_MS) {
+        this->recoveryPending = false;
+        DPRINTLN("ConfigManager: function button still pressed (or ESP32_D34 not pulled up) - no recovery mode");
+        return;
+    }
+    if (digitalRead(FUNCTION_BUTTON_PIN) == LOW) {
+        return;
+    }
+    delay(20);   // debounce
+    if (digitalRead(FUNCTION_BUTTON_PIN) == LOW) {
+        return;
+    }
+    this->recoveryPending            = false;
+    mainConfig.security.recoveryMode = true;
+    DPRINTLN("ConfigManager: recovery mode - no login and open hotspot in this session");
+    // The release also creates an edge for the function button interrupt, the WiFi is started below anyway
+    functionButtonPressedFlag = false;
+    if (!this->wifiStartRequested) {
+        this->startWiFi();
+    } else if (GLOBAL.configManagerWiFiInitialized && (WiFi.getMode() & WIFI_MODE_AP)) {
+        this->setupWiFiAP();   // Restart the hotspot without password
+    }
+}
+
+// Function button (OCS2 Mini) / ESP32_D34 to GND (OCS2) held while switching on. Read several times, so a single
+// disturbance does not disable the passwords.
+bool CONFIGMANAGER::isRecoveryButtonPressed() {
+    pinMode(FUNCTION_BUTTON_PIN, INPUT);
+    for (int i = 0; i < 5; i++) {
+        if (digitalRead(FUNCTION_BUTTON_PIN) == HIGH) {
+            return false;
+        }
+        delay(10);
+    }
+    return true;
+}
+
+String CONFIGMANAGER::securityDiagText() {
+    const SECURITY_CONFIG &s = mainConfig.security;
+    String t;
+    t += "Login:         " + String(s.recoveryMode ? "off (recovery mode)" : (s.webPass.isEmpty() ? "off (no password set)" : "on, user " + s.webUser)) + "\n";
+    t += "Hotspot:       " + String(s.recoveryMode ? "open (recovery mode)" : (s.hotspotPass.length() >= 8 ? "WPA2 password" : "open")) + "\n";
+    t += "Function button now: " + String(digitalRead(FUNCTION_BUTTON_PIN) == LOW ? "pressed" : "released") + "\n";
+    return t;
+}
+
 // Only letters, digits and '-' are allowed in host names
 String CONFIGMANAGER::sanitizeHostname(const String &name) {
     String result;
@@ -265,7 +365,10 @@ void CONFIGMANAGER::startWiFi() {
                 server.sendHeader("Location", "/cfg", true);
                 server.send(302, "text/plain", "");
             });
-            server.on("/d", []() {   // Append dump handler
+            server.on("/d", []() {   // Append dump handler (contains passwords - login required)
+                if (!checkWebAuth(true)) {
+                    return;
+                }
                 conf.dump(&server);
             });
             // Plain text diagnostics, reachable without login, shows no passwords
@@ -303,7 +406,13 @@ void CONFIGMANAGER::setupWiFiAP() {
     }
     char ssid[30];
     snprintf(ssid, sizeof(ssid), "OCS2-%06X", chipId);
-    WiFi.softAP(ssid, NULL, 1);
+    const String &hotspotPass = mainConfig.security.hotspotPass;
+    bool useHotspotPass       = !mainConfig.security.recoveryMode && hotspotPass.length() >= 8 && hotspotPass.length() <= 63;
+    if (!mainConfig.security.recoveryMode && !hotspotPass.isEmpty() && !useHotspotPass) {
+        DPRINTLN("ConfigManager: hotspot password must have 8-63 characters, starting an open hotspot");
+    }
+    WiFi.softAP(ssid, useHotspotPass ? hotspotPass.c_str() : NULL, 1);
+    DPRINTLN(String("Hotspot ") + ssid + (useHotspotPass ? " (WPA2 password)" : " (open)"));
 
     DPRINTLN("Use your phone or computer to connect to the Wi-Fi network " + String(ssid));
     DPRINTLN("Then open http://" + WiFi.softAPIP().toString() + " in your browser");
@@ -420,4 +529,8 @@ void CONFIGMANAGER::printMainConfig() {
     DPRINTLN("SSID: \t\t\t" + mainConfig.wifiConfig.ssid);
     DPRINTLN(String("Password: \t\t\t") + (mainConfig.wifiConfig.pass.isEmpty() ? "(empty)" : "***"));
     DPRINTLN("Hostname: \t\t\t" + mainConfig.wifiConfig.hostname);
+    DPRINTLN("------------------------------------");
+    DPRINTLN("Security: ");
+    DPRINTLN("Login: \t\t\t" + String(mainConfig.security.webPass.isEmpty() ? "off" : "on, user " + mainConfig.security.webUser));
+    DPRINTLN("Hotspot password: \t\t" + String(mainConfig.security.hotspotPass.isEmpty() ? "not set" : "set"));
 }

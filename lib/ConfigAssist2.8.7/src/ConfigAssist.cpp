@@ -171,18 +171,20 @@ bool ConfigAssist::setupAP(bool startMDNS){
 // Setup web servers handlers to handle config portal
 void ConfigAssist::setupConfigPortalHandlers(WEB_SERVER &server) {
   _server = &server;
+  // Every handler checks the login first (setAuthCallback)
   #if (CA_USE_WIFISCAN)
-    server.on("/scan", [this] { this->handleWifiScanRequest(); } );
+    server.on("/scan", [this] { if(!checkAuth()) return; this->handleWifiScanRequest(); } );
   #endif
-  server.on("/cfg",[this] { this->handleFormRequest(this->_server);  });
-  server.on("/upl", [this] { this->sendHtmlUploadPage(); } );
-  server.on("/fupl", HTTP_POST,[this](){  },  [this](){this->handleFileUpload(); });
+  server.on("/cfg",[this] { if(!checkAuth()) return; this->handleFormRequest(this->_server);  });
+  server.on("/upl", [this] { if(!checkAuth()) return; this->sendHtmlUploadPage(); } );
+  // The upload data is ignored without login, the final handler then sends the authentication request
+  server.on("/fupl", HTTP_POST,[this](){ checkAuth(); },  [this](){ if(!checkAuth(false)) return; this->handleFileUpload(); });
   #if (CA_USE_OTAUPLOAD)
-    server.on("/ota", [this] { this->sendHtmlOtaUploadPage(); } );
+    server.on("/ota", [this] { if(!checkAuth()) return; this->sendHtmlOtaUploadPage(); } );
   #endif
   #if (CA_USE_FIMRMCHECK)
     if(get(CA_FIRMWURL_KEY) != "")
-      server.on("/fwc", [this] { this->sendHtmlFirmwareCheckPage(); } );
+      server.on("/fwc", [this] { if(!checkAuth()) return; this->sendHtmlFirmwareCheckPage(); } );
   #endif
   server.onNotFound([this] { this->handleNotFound(); } );
   #if (CA_USE_WIFISCAN)
@@ -1172,12 +1174,25 @@ void ConfigAssist::handleFormRequest(WEB_SERVER * server){
       return;
     }
 
+    //Remove a stored password (the form never shows passwords, so it can not just be emptied)
+    if (server->hasArg(F("_CLRPASS"))) {
+      String key = server->arg(F("_CLRPASS"));
+      if(!isPasswordKey(key) || getKeyPos(key) < 0){
+        server->send(400, "text/html", "ERROR: unknown password field " + key);
+        return;
+      }
+      put(key, "");
+      if(_changeCbf) _changeCbf(key);
+      saveConfigFile();
+      server->send(200, "text/html", "OK");
+      return;
+    }
+
     //Update configs from form post vals
     for(uint8_t i=0; i<server->args(); ++i ){
+      // The web server already decoded the arguments. Decoding them again would change '+' and '%' in passwords.
       String key(server->argName(i));
       String val(server->arg(i));
-      key = urlDecode(key);
-      val = urlDecode(val);
       if(key=="apName" || key =="_SAVE" || key=="_RST" || key=="_RBT" || key=="_UPG" || key=="_FWC" || key=="plain" || key=="_TS") continue;
       //Ignore text box save filenames
       if(key.endsWith(CA_FILENAME_IDENTIFIER)) continue;
@@ -1200,7 +1215,20 @@ void ConfigAssist::handleFormRequest(WEB_SERVER * server){
         saveText(fileName, val);
         val = fileName;
       }
-      LOG_D("Form upd: %s = %s\n", key.c_str(), val.c_str());
+      if(isPasswordKey(key)){
+        // An empty password field keeps the stored password
+        if(val == "") continue;
+        LOG_D("Form upd: %s = ***\n", key.c_str());
+      }else{
+        LOG_D("Form upd: %s = %s\n", key.c_str(), val.c_str());
+      }
+      if(_validateCbf){
+        String error = _validateCbf(key, val);
+        if(error != ""){
+          server->send(400, "text/html", "ERROR: " + error);
+          return;
+        }
+      }
       if(!put(key, val)) reply = "ERROR: " + key;
       else reply = "OK";
       // Call global change handler
@@ -1388,6 +1416,11 @@ bool ConfigAssist::endsWith(const String &name, const String &key, String &no) {
 }
 
 // Decode given string, replace encoded characters
+bool ConfigAssist::isPasswordKey(const String &key){
+  String no;
+  return endsWith(key, CA_ST_PASSWD_KEY, no) || endsWith(key, CA_AP_PASSWD_KEY, no) || key.endsWith("_Pass");
+}
+
 String ConfigAssist::urlDecode(const String& text){
   String decoded = "";
   char temp[] = "0x00";
@@ -1582,22 +1615,22 @@ bool ConfigAssist::streamHtmlElementChunk(WEB_SERVER &server){
 
   if(c.type == TEXT_BOX){
     elm = String(CONFIGASSIST_HTML_TEXT_BOX);
-    if(endsWith(c.name, CA_ST_PASSWD_KEY, no)) { //Password field
-      elm.replace("<input ", "<input type=\"password\" " +c.attribs+ " ");
+    if(isPasswordKey(c.name)) { //Password field
+      // The stored password is never sent to the browser. Leave the field empty to keep it.
+      bool stored = c.value.length() > 0;
+      elm.replace("<input ", "<input type=\"password\" autocomplete=\"new-password\" placeholder=\"" +
+                  String(stored ? "saved - leave empty to keep it" : "not set") + "\" " + c.attribs + " ");
       //Generate pass view checkbox
       String chk1(CONFIGASSIST_HTML_CHECK_VIEW_PASS);
-      chk1.replace("{key}","_PASS_VIEW" + String(no));
+      chk1.replace("{key}","_PASS_VIEW_" + c.name);
       chk1.replace("{label}","View");
-      chk1 += "";
       chk1.replace("{chk}","");
       c.label = chk1 + c.label;
-
-      // Don't show passwords
-      String ast = "";
-      for(unsigned int k=0; k < c.value.length(); ++k){
-        ast+='*';
+      if(stored){
+        c.label += "<br><a href=\"#\" onClick=\"if(confirm('Remove the stored password?')) fetch('/cfg?_CLRPASS=" + c.name +
+                   "').then(() => location.reload()); return false;\">Remove stored password</a>";
       }
-      c.value = ast;
+      c.value = "";
     }else if(isNumeric(c.value))
       elm.replace("<input ", "<input type=\"number\" " +c.attribs+ " ");
 #if (CA_USE_TESTWIFI)

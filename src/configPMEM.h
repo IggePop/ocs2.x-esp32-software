@@ -262,6 +262,20 @@ WiFi settings:
   - WiFi_Hostname:
       label: Host name to use for MDNS and AP. Only letters, digits and '-' are allowed, other characters are replaced by '-'.
       default: OCS2
+Security:
+  - Hotspot_Pass:
+      label: <strong>Hotspot password</strong> (WPA2, 8-63 characters). Leave empty for an open hotspot.
+        Active after a restart.
+      default:
+  - Web_User:
+      label: <strong>Login user</strong> for this webinterface. Empty = admin.
+      default:
+  - Web_Pass:
+      label: <strong>Login password</strong> for this webinterface (6-64 characters). Without a password there is no login.
+        Active after a restart. The diagnostics page /diag is reachable without login and shows no passwords.<br>
+        <strong>Password forgotten?</strong> Press the function button (OCS2 Mini) or connect ESP32_D34 to GND (OCS2)
+        while switching on and release it within 10 seconds: this session runs without login and with an open hotspot.
+      default:
 )~";   // VARIABLES_DEF_YAML
 
 // - debug_output:

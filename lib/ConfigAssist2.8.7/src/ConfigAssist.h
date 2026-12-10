@@ -119,6 +119,11 @@ struct confNdx {
 
 // Call back function type
 typedef std::function<void(String key)> ConfigAssistChangeCbf;
+// Access check for all web handlers. Returns true if the request is allowed. If not and sendChallenge is
+// true, the callback sends the authentication request (401) itself.
+typedef std::function<bool(bool sendChallenge)> ConfigAssistAuthCbf;
+// Validates a value from the form before it is stored. Returns an error message, empty if the value is ok.
+typedef std::function<String(const String &key, const String &val)> ConfigAssistValidateCbf;
 
 // ConfigAssist class
 class ConfigAssist {
@@ -159,6 +164,12 @@ class ConfigAssist {
     void setupConfigPortalHandlers(WEB_SERVER &server);
     // Add a global callback function to handle changes on form updates
     void setRemotUpdateCallback(ConfigAssistChangeCbf ev);
+    // Protect all web handlers of the config portal (login)
+    void setAuthCallback(ConfigAssistAuthCbf cbf) { _authCbf = cbf; }
+    // Check form values before they are stored
+    void setValidateCallback(ConfigAssistValidateCbf cbf) { _validateCbf = cbf; }
+    // Password fields: never sent to the browser, an empty value keeps the stored password
+    bool isPasswordKey(const String &key);
     // AP started ?
     bool isAPEnabled();
     // Get a temponary hostname
@@ -326,6 +337,9 @@ class ConfigAssist {
     bool _apEnabled;
     ConfigAssistDisplayType _displayType;
     ConfigAssistChangeCbf _changeCbf;
+    ConfigAssistAuthCbf _authCbf;
+    ConfigAssistValidateCbf _validateCbf;
+    bool checkAuth(bool sendChallenge = true) { return !_authCbf || _authCbf(sendChallenge); }
     static bool _storageStarted;
     #if (CA_USE_PERSIST_CON)
     static Preferences _prefs;

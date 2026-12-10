@@ -13,6 +13,17 @@ typedef struct {
     String hostname;
 } WIFI_CONFIG;
 
+typedef struct {
+    String hotspotPass;   // WPA2 password of the hotspot, empty = open
+    String webUser;       // Login of the webinterface
+    String webPass;       // Empty = no login
+    bool recoveryMode;    // Function button pressed while switching on and released: no passwords in this session
+} SECURITY_CONFIG;
+
+// Recovery: the function button has to be released within this time after switching on. A pin that stays LOW
+// (e.g. ESP32_D34 without pull-up when the board is only powered via USB) never activates the recovery mode.
+#define RECOVERY_RELEASE_TIMEOUT_MS 10000
+
 // Station mode: start the fallback hotspot if there is no connection for this time
 #define WIFI_STATION_CONNECT_TIMEOUT_MS 20000
 // While the fallback hotspot is active, try to connect to the router again in this interval...
@@ -36,6 +47,7 @@ typedef struct {
     AUTOSQUARE_CONFIG autosquareConfig[3];
     bool enableWebInterface;                  // ENABLE_WEB_INTERFACE
     WIFI_CONFIG wifiConfig;
+    SECURITY_CONFIG security;   // Copied at startup, changes are active after a restart
 } OCS2_CONFIG;
 
 extern OCS2_CONFIG mainConfig;
@@ -50,6 +62,8 @@ class CONFIGMANAGER {
     void printMainConfig();
 
     void startWiFi();
+    // Security state for the /diag page (no passwords)
+    static String securityDiagText();
 
   private:
     void handleRoot();
@@ -58,6 +72,11 @@ class CONFIGMANAGER {
     void setupWiFiConnect();
     void handleWiFi();
     static void setupArduinoOTA();
+    static bool checkWebAuth(bool sendChallenge);
+    static String validateConfigValue(const String &key, const String &val);
+    static bool isRecoveryButtonPressed();
+    void handleRecoveryButton();
+    bool recoveryPending = false;   // Button was pressed at startup, recovery starts when it is released
     static String sanitizeHostname(const String &name);
     static void applyHostname(const String &name);
 
