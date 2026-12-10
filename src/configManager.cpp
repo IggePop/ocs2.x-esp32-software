@@ -2,7 +2,9 @@
 
 #include <configPMEM.h>
 #include <esp_netif.h>
-#include <ArduinoOTA.h>
+#ifdef ENABLE_ARDUINO_OTA
+    #include <ArduinoOTA.h>
+#endif
 
 CONFIGMANAGER configManager;
 
@@ -130,7 +132,9 @@ void CONFIGMANAGER::loop() {
     if (GLOBAL.configManagerWiFiInitialized) {
         this->handleWiFi();
         server.handleClient();
+#ifdef ENABLE_ARDUINO_OTA
         ArduinoOTA.handle();
+#endif
         // Restart after a firmware upload in the webinterface, delayed so the response page is still sent
         if (conf.otaSuccessMs && millis() - conf.otaSuccessMs > 1500) {
             DPRINTLN("ConfigManager: firmware update finished, restarting");
@@ -155,7 +159,9 @@ void CONFIGMANAGER::handleWiFi() {
             this->mdnsStarted = true;
             if (MDNS.begin(mainConfig.wifiConfig.hostname.c_str())) {
                 MDNS.addService("http", "tcp", 80);
+#ifdef ENABLE_ARDUINO_OTA
                 MDNS.enableArduino(3232, false);   // Announce ArduinoOTA for the PlatformIO upload over WiFi
+#endif
                 DPRINTLN("ConfigManager: mDNS responder started: http://" + mainConfig.wifiConfig.hostname + ".local");
             }
             DPRINTLN("ConfigManager: connected to " + mainConfig.wifiConfig.ssid + ", IP: " + WiFi.localIP().toString());
@@ -204,13 +210,18 @@ void CONFIGMANAGER::handleWiFi() {
 }
 
 // Firmware upload from PlatformIO over WiFi (env OCS2-ESP32-OTA, espota). mDNS is started by handleWiFi().
+// Only in developer builds (ENABLE_ARDUINO_OTA): ArduinoOTA has no login, the released firmware only offers
+// the upload page /ota of the webinterface.
 void CONFIGMANAGER::setupArduinoOTA() {
+#ifdef ENABLE_ARDUINO_OTA
     ArduinoOTA.setHostname(mainConfig.wifiConfig.hostname.c_str());
     ArduinoOTA.setMdnsEnabled(false);
     ArduinoOTA.onStart([]() { DPRINTLN("ArduinoOTA: update started"); });
     ArduinoOTA.onEnd([]() { DPRINTLN("ArduinoOTA: update finished, restarting"); });
     ArduinoOTA.onError([](ota_error_t error) { DPRINTLN("ArduinoOTA: error " + String(error)); });
     ArduinoOTA.begin();
+    DPRINTLN("ConfigManager: ArduinoOTA enabled (developer build)");
+#endif
 }
 
 // Only letters, digits and '-' are allowed in host names
