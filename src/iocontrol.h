@@ -7,6 +7,9 @@
 #include <OneWire.h>
 #include <pinmap.h>
 
+// Set by the function button interrupt, handled in CONFIGMANAGER::loop()
+extern volatile bool functionButtonPressedFlag;
+
 #define PCA9555_ADRESS_1 0x20
 #define PCA9555_ADRESS_2 0x24
 

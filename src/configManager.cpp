@@ -116,13 +116,26 @@ void CONFIGMANAGER::setup() {
 }
 
 void CONFIGMANAGER::loop() {
+    if (functionButtonPressedFlag) {
+        functionButtonPressedFlag = false;
+        if (this->wifiStartRequested) {
+            DPRINTLN("ConfigManager: function button pressed, WiFi is already started");
+        } else {
+            DPRINTLN("ConfigManager: function button pressed, starting WiFi");
+            this->startWiFi();
+        }
+    }
     if (GLOBAL.configManagerWiFiInitialized) {
         server.handleClient();
-        delay(2);
     }
+    delay(2);
 }
 
 void CONFIGMANAGER::startWiFi() {
+    if (this->wifiStartRequested) {
+        return;
+    }
+    this->wifiStartRequested = true;
     xTaskCreatePinnedToCore(
         [](void *parameter) {
         CONFIGMANAGER *configManager = static_cast<CONFIGMANAGER *>(parameter);

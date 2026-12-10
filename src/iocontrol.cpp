@@ -14,7 +14,11 @@ String IOPort2Mapping[] = {"IN1", "IN2", "IN3", "IN4", "IN5", "IN6", "IN7", "IN8
 bool ioPort1Flag = false;
 bool ioPort2Flag = false;
 
-bool functionButtonPressedFlag = false;
+volatile bool functionButtonPressedFlag = false;
+
+// Only sets a flag: FreeRTOS functions like xTaskCreate must not be called from an interrupt.
+// The flag is evaluated in CONFIGMANAGER::loop().
+static void IRAM_ATTR functionButtonISR() { functionButtonPressedFlag = true; }
 
 // Semaphore to control access
 SemaphoreHandle_t BU2560_Semaphore = NULL;
@@ -68,18 +72,7 @@ void IOCONTROL::setup() {
     pinMode(FUNCTION_BUTTON_PIN, INPUT_PULLUP);
 
     // Interrupt for function button - starting the wifi webinterface
-    attachInterrupt(FUNCTION_BUTTON_PIN, []() {
-        if (functionButtonPressedFlag == true) {
-            return;
-        }
-        functionButtonPressedFlag = true;
-        xTaskCreate([](void *parameter) {
-            if (!GLOBAL.configManagerWiFiInitialized) {
-                configManager.startWiFi();
-            }
-            vTaskDelete(NULL);
-        }, "IOControl: Function Button", 2048, nullptr, DEFAULT_TASK_PRIORITY, NULL);
-    }, FALLING);
+    attachInterrupt(FUNCTION_BUTTON_PIN, functionButtonISR, FALLING);
 
     // Create a task for the iocontrol
     xTaskCreatePinnedToCore(IOCONTROL::ioControlTask, /* Task function. */

@@ -49,6 +49,8 @@ class CONFIGMANAGER {
     void handleNotFound();
     void setupWiFiAP();
     void setupWiFiConnect();
+    // Set as soon as the WiFi setup task has been created, prevents starting it twice
+    bool wifiStartRequested = false;
 };
 
 extern CONFIGMANAGER configManager;
