@@ -232,6 +232,8 @@ class ConfigAssist {
     #endif
     // Upload a file to SPIFFS
     void handleFileUpload();
+    // millis() of the last successful firmware upload, 0 if none. The application restarts the device.
+    uint32_t otaSuccessMs = 0;
     // Test the specified connection no
     String testWiFiSTConnection(String no);
     // Download a file in browser window

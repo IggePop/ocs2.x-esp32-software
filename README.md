@@ -42,6 +42,14 @@ The webinterface is then reachable at `http://<hostname>.local` (default `http:/
 - The mainboard uses its ESP-NOW MAC address `5E:00:00:00:<custom byte>:01` in the WiFi network as well, so the router may assign a different IP address than before.
 - ESP-NOW uses the channel of the router. The ESP32 Panel has to use the same channel - easiest is to connect it to the same WiFi network.
 
+#### Firmware update over WiFi
+- Webinterface: open `http://<ip>/ota` (button "Upgrade" in the configuration page) and select
+  `ocs2_esp32_update_app_0x10000.bin`. The configuration is kept, the mainboard restarts itself after the upload.
+  The complete image `ocs2_esp32_latest.bin` is rejected.
+- PlatformIO: `pio run -e OCS2-ESP32-OTA -t upload --upload-port <ip or hostname.local>` (ArduinoOTA, port 3232).
+- After an update over WiFi the ESP32 may boot from the second app partition. If you flash only the app at `0x10000`
+  via USB afterwards, also flash `ocs2_esp32_update_otadata_0xe000.bin` at `0xe000`, otherwise the old version keeps running.
+
 #### Diagnostics
 `http://<ip>/diag` shows a plain text status: reset reason, WiFi state and the last WiFi events with readable disconnect reasons,
 ESP-NOW clients and statistics and the free memory after each startup step. The same events are written to the serial log (115200 baud).
@@ -68,6 +76,7 @@ ESP-NOW clients and statistics and the free memory after each startup step. The 
 - Pinned the PlatformIO platform to `espressif32 @ 6.10.0`, builds failed with newer platform versions
 - Added the diagnostics page `/diag` and a WiFi event log on the serial port
 - Web installer and firmware files keep the configuration on update (separate parts instead of the complete 4 MB image)
+- Firmware update over WiFi: `/ota` checks the file, shows readable errors and restarts the mainboard by itself; ArduinoOTA for PlatformIO (`OCS2-ESP32-OTA`)
 - WiFi station mode: no endless waiting anymore, fallback hotspot after 20 s without connection, automatic reconnect
 - Fixed: in station mode the WiFi connection was dropped as soon as ESP-NOW started (MAC address change) and an additional open hotspot was started
 - Fixed: the host name was not applied, it is now also sanitized

@@ -73,9 +73,22 @@ const char* CONFIGASSIST_HTML_OTAUPLOAD = R"=====(
   const otaServer = 'http://' + document.location.hostname + ':' + port;
   const $ = document.querySelector.bind(document);
 
+  // Size of the app partitions (default partition table)
+  const maxFirmwareSize = 0x140000;
+
   async function uploadFile() {
     // submit file for uploading
     let file = $("#fupload").files[0];
+    if (!file) return;
+    // Check the file before uploading it: an application image starts with 0xE9 and fits into the app partition.
+    // The complete image (..._latest.bin, flashed at 0x0) does not.
+    const firstByte = new Uint8Array(await file.slice(0, 1).arrayBuffer())[0];
+    if (firstByte != 0xE9 || file.size > maxFirmwareSize) {
+      $("#upl_status").innerHTML = "This is not an application image. Upload the file <b>..._update_app_0x10000.bin</b>, " +
+        "not the complete image (..._latest.bin).";
+      $("#fupload").value = "";
+      return;
+    }
     let formdata = new FormData();
     formdata.append("fupload", file);
     let ajax = new XMLHttpRequest();
@@ -96,23 +109,13 @@ const char* CONFIGASSIST_HTML_OTAUPLOAD = R"=====(
   }
 
   function completeHandler(event) {
-    $("#upl_status").innerHTML = event.target.responseText;
-    const url = document.location.origin + "/cfg?_RBT_CONFIRM=1";
-    setTimeout(()=> {
-      try{
-        console.log('Restarting')
-        const response = fetch(encodeURI(url));
-      } catch (e) {
-        console.log(e)
-      }
+    // Show only the message of the response page, the device restarts itself after a successful update
+    const doc = new DOMParser().parseFromString(event.target.responseText, "text/html");
+    const msg = doc.querySelector("h3");
+    $("#upl_status").innerHTML = msg ? msg.innerHTML : event.target.responseText;
+    if (event.target.responseText.includes("successful")) {
+      setTimeout(()=> { location.href = document.location.origin + "/cfg"; }, 10000);
     }
-    ,500);
-
-    setTimeout(()=> {
-      location.href =  document.location.origin + "/cfg";
-    }
-    ,8000);
-
   }
 
   function errorHandler(event) {

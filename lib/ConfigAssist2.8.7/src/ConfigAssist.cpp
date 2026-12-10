@@ -972,15 +972,32 @@ void ConfigAssist::handleFileUpload(){
   HTTPUpload& uploadfile = _server->upload();
   #if (CA_USE_OTAUPLOAD)
     bool isOta = _server->hasArg("ota");
+    // The first error stops the update, the rest of the upload is ignored (no error per chunk)
+    static bool otaFailed = false;
+    static uint8_t otaErrorCode = 0;
+    static String otaError;
+    static uint32_t otaNextMilestone = 51200;
   #endif //CA_USE_OTAUPLOAD
+  if(uploadfile.status == UPLOAD_FILE_ABORTED){
+    #if (CA_USE_OTAUPLOAD)
+      if(isOta && Update.isRunning()) Update.abort();
+    #endif //CA_USE_OTAUPLOAD
+    LOG_E("Upload aborted by the client\n");
+    return;
+  }
   if(uploadfile.status == UPLOAD_FILE_START){
     #if (CA_USE_OTAUPLOAD)
       if(isOta){
-        uint32_t otaSize = (ESP.getFreeSketchSpace() - 0x1000) & 0xFFFFF000;
+        otaFailed = false;
+        otaErrorCode = 0;
+        otaError = "";
+        otaNextMilestone = 51200;
         LOG_I("Firmware update initiated: %s\r\n", uploadfile.filename.c_str());
-        if (!Update.begin(otaSize)) { //start with max available size
-          LOG_E("OTA Error: %x\n", Update.getError());
-          Update.printError(Serial);
+        if (!Update.begin(UPDATE_SIZE_UNKNOWN)) { // size of the OTA partition
+          otaFailed = true;
+          otaErrorCode = Update.getError();
+          otaError = Update.errorString();
+          LOG_E("OTA Error: %s\n", otaError.c_str());
         }
         return;
       }
@@ -996,18 +1013,19 @@ void ConfigAssist::handleFileUpload(){
   }else if (uploadfile.status == UPLOAD_FILE_WRITE){
     #if (CA_USE_OTAUPLOAD)
       if(isOta){ // flashing firmware to ESP
+        if (otaFailed) return;
         if (Update.write(uploadfile.buf, uploadfile.currentSize) != uploadfile.currentSize) {
-          LOG_E("OTA Error: %x\n", Update.getError());
-          Update.printError(Serial);
+          otaFailed = true;
+          otaErrorCode = Update.getError();
+          otaError = Update.errorString();
+          LOG_E("OTA Error: %s, stopping the update\n", otaError.c_str());
+          Update.abort();
+          return;
         }
-        // Store the next milestone to output
-        uint16_t chunk_size  = 51200;
-        static uint32_t next = 51200;
-
         // Check if we need to output a milestone (100k 200k 300k)
-        if (uploadfile.totalSize >= next) {
-          Serial.printf("%dk ", next / 1024);
-          next += chunk_size;
+        if (uploadfile.totalSize >= otaNextMilestone) {
+          Serial.printf("%luk ", (unsigned long)(otaNextMilestone / 1024));
+          otaNextMilestone += 51200;
         }
         return;
       }
@@ -1022,15 +1040,26 @@ void ConfigAssist::handleFileUpload(){
     out.replace("{refresh}", "9000");
     #if (CA_USE_OTAUPLOAD)
       if(isOta){ // flashing firmware to ESP
-        if (Update.end(true)) { //true to set the size to the current progress
+        if (!otaFailed && Update.end(true)) { //true to set the size to the current progress
           msg = "Firmware update successful file: <font style='color: blue;'>" + uploadfile.filename + "</font>, size: " + uploadfile.totalSize + " B";
           LOG_I("\n%s\n", msg.c_str());
-          out.replace("{reboot}", "true");
+          // The device restarts itself (otaSuccessMs), the page only waits for it
+          out.replace("{reboot}", "false");
           msg += "<br>Device now will reboot..";
+          otaSuccessMs = millis();
+          if (otaSuccessMs == 0) otaSuccessMs = 1;
         } else {
-          msg = "Firmware update ERROR, file: "+ uploadfile.filename + ", size: " + uploadfile.totalSize + " B" + ", error:" + Update.getError();
+          if (!otaFailed) {
+            otaErrorCode = Update.getError();
+            otaError = Update.errorString();
+          }
+          msg = "Firmware update ERROR, file: "+ uploadfile.filename + ", size: " + uploadfile.totalSize + " B, error: " + otaError;
+          if (otaErrorCode == UPDATE_ERROR_MAGIC_BYTE || otaErrorCode == UPDATE_ERROR_SPACE) {
+            msg += "<br>This is not an application image. Upload the file <b>..._update_app_0x10000.bin</b>,"
+                   " not the complete image (..._latest.bin).";
+          }
+          msg += "<br>The device keeps the current firmware.";
           LOG_E("\n%s\n", msg.c_str());
-          Update.printError(Serial);
           out.replace("{reboot}", "false");
         }
         out.replace("{title}", "Firmware upgrade");

@@ -57,6 +57,7 @@ class CONFIGMANAGER {
     void setupWiFiAP();
     void setupWiFiConnect();
     void handleWiFi();
+    static void setupArduinoOTA();
     static String sanitizeHostname(const String &name);
     static void applyHostname(const String &name);
 
