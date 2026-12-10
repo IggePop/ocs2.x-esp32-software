@@ -56,9 +56,9 @@ In the section "Security" of the webinterface (active after a restart):
 - Webinterface: open `http://<ip>/ota` (button "Upgrade" in the configuration page) and select
   `ocs2_esp32_update_app_0x10000.bin`. The configuration is kept, the mainboard restarts itself after the upload.
   The complete image `ocs2_esp32_latest.bin` is rejected.
-- PlatformIO (developers): `pio run -e OCS2-ESP32-OTA -t upload --upload-port <ip or hostname.local>` (ArduinoOTA, port 3232).
-  ArduinoOTA has no login and is therefore only included in this developer build, not in the released firmware.
-  The first upload of the developer build has to be done via USB or `/ota`.
+- PlatformIO: `pio run -e OCS2-ESP32-OTA -t upload --upload-port <ip or hostname.local>` uploads via `/ota`.
+  If a login is set: environment variable `OCS2_LOGIN=user:password`.
+- curl: `curl -u user:password -F "file=@ocs2_esp32_update_app_0x10000.bin" http://<ip>/fupl?ota=1`
 - After an update over WiFi the ESP32 may boot from the second app partition. If you flash only the app at `0x10000`
   via USB afterwards, also flash `ocs2_esp32_update_otadata_0xe000.bin` at `0xe000`, otherwise the old version keeps running.
 
@@ -90,7 +90,7 @@ ESP-NOW clients and statistics and the free memory after each startup step. The 
 - Web installer and firmware files keep the configuration on update (separate parts instead of the complete 4 MB image)
 - Login and hotspot password (section "Security"), recovery mode with the function button
 - Passwords are no longer sent to the webinterface; `+`, `%`, `&` and `#` in passwords were changed when saving
-- Firmware update over WiFi: `/ota` checks the file, shows readable errors and restarts the mainboard by itself; ArduinoOTA only in the developer build `OCS2-ESP32-OTA`
+- Firmware update over WiFi: `/ota` checks the file, shows readable errors and restarts the mainboard by itself; `pio run -e OCS2-ESP32-OTA -t upload` uploads via `/ota`
 - WiFi station mode: no endless waiting anymore, fallback hotspot after 20 s without connection, automatic reconnect
 - Fixed: in station mode the WiFi connection was dropped as soon as ESP-NOW started (MAC address change) and an additional open hotspot was started
 - Fixed: the host name was not applied, it is now also sanitized

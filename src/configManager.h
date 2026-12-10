@@ -71,7 +71,6 @@ class CONFIGMANAGER {
     void setupWiFiAP();
     void setupWiFiConnect();
     void handleWiFi();
-    static void setupArduinoOTA();
     static bool checkWebAuth(bool sendChallenge);
     static String validateConfigValue(const String &key, const String &val);
     static bool isRecoveryButtonPressed();

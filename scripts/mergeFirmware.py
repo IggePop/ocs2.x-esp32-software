@@ -72,8 +72,8 @@ def merge_bin(source, target, env):
     print("Update files (keep the configuration): " + UPDATE_APP_BIN + " @ 0x10000, " + UPDATE_OTADATA_BIN + " @ 0xe000")
 
 
-# Only the release environment writes the files in docs/firmware (the web installer publishes them).
-# Developer builds like OCS2-ESP32-OTA (with ArduinoOTA) must not end up there.
+# Only the release environment writes the files in docs/firmware (the web installer publishes them),
+# other environments (e.g. OCS2-ESP32-OTA for uploads over WiFi) leave them untouched.
 RELEASE_ENV = "OCS2-ESP32"
 if env["PIOENV"] != RELEASE_ENV:
     print("Firmware files in docs/firmware are only written by env:" + RELEASE_ENV)
