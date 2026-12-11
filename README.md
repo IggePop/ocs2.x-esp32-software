@@ -53,7 +53,7 @@ In the section "Security" of the webinterface (active after a restart):
   A pin that stays LOW (e.g. board only powered via USB) does not activate this mode.
 
 #### Firmware update over WiFi
-- Webinterface: open `http://<ip>/ota` (button "Firmware-Update" in the configuration page) and select
+- Webinterface: open `http://<ip>/ota` (menu top right → "Firmware-Update") and select
   `ocs2_esp32_update_app_0x10000.bin`. The configuration is kept, the mainboard restarts itself after the upload.
   Only application images are accepted, the complete image `ocs2_esp32_latest.bin`, the bootloader or the partition table are rejected.
 - PlatformIO: `pio run -e OCS2-ESP32-OTA -t upload --upload-port <ip or hostname.local>` uploads via `/ota`.
@@ -89,7 +89,8 @@ ESP-NOW clients and statistics and the free memory after each startup step. The 
 - Added the diagnostics page `/diag` and a WiFi event log on the serial port
 - Web installer and firmware files keep the configuration on update (separate parts instead of the complete 4 MB image)
 - Login and hotspot password (section "Security"), recovery mode with the function button
-- New look of the webinterface like the ESP32 panel: light/dark mode from the device setting, one row per setting, section navigation
+- New look of the webinterface like the ESP32 panel: light/dark mode from the device setting, one row per setting, section navigation,
+  menu top right (Firmware-Update, Backup, Restore, Diagnostics, Save & Restart, Defaults)
 - Passwords are no longer sent to the webinterface; `+`, `%`, `&` and `#` in passwords were changed when saving
 - Firmware update over WiFi: `/ota` checks the file, shows readable errors and restarts the mainboard by itself; `pio run -e OCS2-ESP32-OTA -t upload` uploads via `/ota`
 - WiFi station mode: no endless waiting anymore, fallback hotspot after 20 s without connection, automatic reconnect

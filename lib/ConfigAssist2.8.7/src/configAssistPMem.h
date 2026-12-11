@@ -344,6 +344,22 @@ button:hover{filter:brightness(1.08)}
 button:active{transform:scale(.97);filter:brightness(.92)}
 button[name=_RBT],button[name=_RST]{background:var(--danger)}
 .card:has(>button){display:flex;flex-wrap:wrap;gap:8px;padding:14px 16px}
+/* Menu (burger) top right: Firmware-Update, Backup, Restore, Diagnostics, Reboot, Defaults */
+.topbar-in{position:relative}
+#menuBtn{width:40px;height:36px;padding:0;flex:none;background:transparent;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center}
+#menuBtn:hover,#menuBtn[aria-expanded=true]{background:var(--bg);filter:none}
+#menuBtn span,#menuBtn span:before,#menuBtn span:after{display:block;width:20px;height:2px;border-radius:1px;background:var(--text);position:relative}
+#menuBtn span:before,#menuBtn span:after{content:"";position:absolute;left:0}
+#menuBtn span:before{top:-6px}#menuBtn span:after{top:6px}
+#menu{position:absolute;right:20px;top:48px;z-index:20;min-width:220px;padding:6px;display:flex;flex-direction:column;gap:2px;
+background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 6px 20px rgba(15,23,42,.25)}
+#menu[hidden]{display:none}
+#menu button,#menu a{display:block;width:100%;text-align:left;background:transparent;color:var(--text);font-weight:500;padding:9px 12px;
+border-radius:var(--radius-sm);text-decoration:none;font-size:1rem;transform:none}
+#menu button:hover,#menu a:hover{background:var(--bg);filter:none}
+#menu button[name=_RBT],#menu button[name=_RST]{color:var(--danger);background:transparent}
+#menu button[name=_RBT]:hover,#menu button[name=_RST]:hover{background:var(--bg)}
+#menu hr{border:0;border-top:1px solid var(--border);margin:4px 2px}
 #msg{color:var(--muted)!important}
 .accordBtt{width:34px;height:34px;flex:none;cursor:pointer;border-radius:var(--radius-sm);position:relative}
 .accordBtt:hover{background:var(--bg)}
@@ -372,6 +388,7 @@ body>div[style] form{background:var(--surface);border:1px solid var(--border);bo
 progress{width:100%!important;height:12px!important;accent-color:var(--accent)}
 @media (max-width:1100px){#secnav{margin:0 20px}}
 @media (max-width:700px){.topbar-in,.container{padding-left:10px;padding-right:10px}
+#menu{right:10px;left:10px;min-width:0}
 #secnav{margin:0 10px;flex-wrap:nowrap;overflow-x:auto}
 tr{grid-template-columns:1fr;grid-template-areas:"key" "lbl" "val";row-gap:4px}
 .card-val{margin-top:4px}}
@@ -785,6 +802,8 @@ PROGMEM const char CONFIGASSIST_HTML_BODY[] = R"=====(
 <div class="topbar"><div class="topbar-in">
   <h2>{host_name}</h2>
   <div title="Collapse / Expand all" id="toggleAcord" class="accordBtt closed"></div>
+  <button id="menuBtn" title="Menu" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span></button>
+  <div id="menu" hidden></div>
 </div></div>
 <nav id="secnav"></nav>
 <div class="container">
@@ -831,7 +850,7 @@ PROGMEM const char CONFIGASSIST_HTML_END[] = R"=====(
      </div> <!-- card -->
      <div class="card">
         <button type="button" title="Go to home" onClick="window.location.href = '/'" name="_SAVE">Home</button>
-        <button type="button" title="Reboot esp device" onClick="if(!confirm('Reboot esp?')) return false;" name="_RBT">Reboot</button>
+        <button type="button" title="Save the configuration and restart the device" onClick="if(!confirm('Save the configuration and restart the device?')) return false;" name="_RBT">Save &amp; Restart</button>
         <button type="button" title="Backup configuration" onClick="window.location.href = '/cfg?_DWN=1'" name="_DWN">Backup</button>
         <button type="button" title="Restore configuration" onClick="window.location.href = '/upl'" name="_UPL">Restore</button>
         <button type="button" title="Reset values to defaults" onClick="if(!confirm('Reset to default values?')) return false;" name="_RST">Defaults</button>
@@ -842,6 +861,26 @@ PROGMEM const char CONFIGASSIST_HTML_END[] = R"=====(
   </div> <!-- row -->
 </div> <!-- container -->
 <script>
+// Menu: the action buttons move from the bottom of the page into the menu top right. Their click handlers are
+// attached by the ConfigAssist script (button[type=button]), so they keep working.
+(function(){
+  const menu = document.getElementById("menu"), btn = document.getElementById("menuBtn");
+  const bar = document.querySelector("button[name=_RBT]") && document.querySelector("button[name=_RBT]").parentElement;
+  if (!bar) { btn.remove(); return; }
+  const take = n => bar.querySelector("button[name=" + n + "]");
+  const add = el => { if (el) menu.appendChild(el); };
+  add(take("_UPG")); add(take("_DWN")); add(take("_UPL")); add(take("_FWC"));
+  const diag = document.createElement("a"); diag.href = "/diag"; diag.textContent = "Diagnostics"; diag.title = "Status and diagnostics (/diag)";
+  menu.appendChild(diag);
+  menu.appendChild(document.createElement("hr"));
+  add(take("_RBT")); add(take("_RST"));
+  bar.remove();   // the remaining "Home" button only reloads this page
+  const show = open => { menu.hidden = !open; btn.setAttribute("aria-expanded", open); };
+  btn.addEventListener("click", e => { e.stopPropagation(); show(menu.hidden); });
+  document.addEventListener("click", e => { if (!menu.hidden && !menu.contains(e.target)) show(false); });
+  menu.addEventListener("click", e => { if (e.target.closest("button,a")) setTimeout(() => show(false), 0); });
+  document.addEventListener("keydown", e => { if (e.key == "Escape") show(false); });
+})();
 // Section navigation below the title bar (like the tabs of the panel webinterface)
 (function(){
   const nav = document.getElementById("secnav");
