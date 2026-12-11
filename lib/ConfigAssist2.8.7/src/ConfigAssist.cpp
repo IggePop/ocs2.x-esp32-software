@@ -947,8 +947,9 @@ void ConfigAssist::sendHtmlUploadPage(){
 void ConfigAssist::sendHtmlOtaUploadPage(){
   String out(CONFIGASSIST_HTML_START);
   out += CONFIGASSIST_HTML_CSS; // same look as the config page
-  out.replace("{title}", "Upload a new firmware");
+  out.replace("{title}", "Firmware-Update");
   out += CONFIGASSIST_HTML_OTAUPLOAD;
+  out.replace("{host_name}", pageHeader != "" ? pageHeader : getHostName());
   _server->setContentLength(CONTENT_LENGTH_UNKNOWN);
   _server->sendContent(out);
 }
@@ -982,6 +983,9 @@ void ConfigAssist::handleFileUpload(){
     static uint8_t otaErrorCode = 0;
     static String otaError;
     static uint32_t otaNextMilestone = 51200;
+    // First bytes of the image, collected over the upload chunks for the application image check
+    static uint8_t otaHead[36];
+    static size_t otaHeadLen = 0;
   #endif //CA_USE_OTAUPLOAD
   if(uploadfile.status == UPLOAD_FILE_ABORTED){
     #if (CA_USE_OTAUPLOAD)
@@ -997,6 +1001,7 @@ void ConfigAssist::handleFileUpload(){
         otaErrorCode = 0;
         otaError = "";
         otaNextMilestone = 51200;
+        otaHeadLen = 0;
         LOG_I("Firmware update initiated: %s\r\n", uploadfile.filename.c_str());
         if (!Update.begin(UPDATE_SIZE_UNKNOWN)) { // size of the OTA partition
           otaFailed = true;
@@ -1019,6 +1024,24 @@ void ConfigAssist::handleFileUpload(){
     #if (CA_USE_OTAUPLOAD)
       if(isOta){ // flashing firmware to ESP
         if (otaFailed) return;
+        // Only application images: the bootloader or other ESP images also start with 0xE9 and would be accepted
+        // by Update. An app contains the app description (esp_app_desc_t, magic 0xABCD5432) at offset 32.
+        // Nothing is activated before Update.end(), so a chunk written before the check does no harm.
+        if (otaHeadLen < sizeof(otaHead)) {
+          size_t n = sizeof(otaHead) - otaHeadLen;
+          if (n > uploadfile.currentSize) n = uploadfile.currentSize;
+          memcpy(otaHead + otaHeadLen, uploadfile.buf, n);
+          otaHeadLen += n;
+          if (otaHeadLen == sizeof(otaHead) && (otaHead[0] != 0xE9 || otaHead[32] != 0x32 || otaHead[33] != 0x54 ||
+                                                otaHead[34] != 0xCD || otaHead[35] != 0xAB)) {
+            otaFailed = true;
+            otaErrorCode = UPDATE_ERROR_MAGIC_BYTE;
+            otaError = "Not an application image";
+            LOG_E("OTA Error: %s, stopping the update\n", otaError.c_str());
+            Update.abort();
+            return;
+          }
+        }
         if (Update.write(uploadfile.buf, uploadfile.currentSize) != uploadfile.currentSize) {
           otaFailed = true;
           otaErrorCode = Update.getError();
@@ -1046,6 +1069,12 @@ void ConfigAssist::handleFileUpload(){
     out.replace("{refresh}", "9000");
     #if (CA_USE_OTAUPLOAD)
       if(isOta){ // flashing firmware to ESP
+        if (!otaFailed && otaHeadLen < sizeof(otaHead)) {
+          otaFailed = true;
+          otaErrorCode = UPDATE_ERROR_MAGIC_BYTE;
+          otaError = "Not an application image";
+          Update.abort();
+        }
         if (!otaFailed && Update.end(true)) { //true to set the size to the current progress
           msg = "Firmware update successful file: <font style='color: blue;'>" + uploadfile.filename + "</font>, size: " + uploadfile.totalSize + " B";
           LOG_I("\n%s\n", msg.c_str());

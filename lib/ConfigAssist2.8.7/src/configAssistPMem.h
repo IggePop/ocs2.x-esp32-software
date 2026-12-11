@@ -82,8 +82,11 @@ const char* CONFIGASSIST_HTML_OTAUPLOAD = R"=====(
     if (!file) return;
     // Check the file before uploading it: an application image starts with 0xE9 and fits into the app partition.
     // The complete image (..._latest.bin, flashed at 0x0) does not.
-    const firstByte = new Uint8Array(await file.slice(0, 1).arrayBuffer())[0];
-    if (firstByte != 0xE9 || file.size > maxFirmwareSize) {
+    // An application image also contains the app description (magic 0xABCD5432) at offset 32, the bootloader does not
+    const head = new Uint8Array(await file.slice(0, 36).arrayBuffer());
+    const isApp = head.length == 36 && head[0] == 0xE9 && head[32] == 0x32 && head[33] == 0x54 && head[34] == 0xCD && head[35] == 0xAB;
+    if (!isApp || file.size > maxFirmwareSize) {
+      $("#upl_status").className = "err";
       $("#upl_status").innerHTML = "This is not an application image. Upload the file <b>..._update_app_0x10000.bin</b>, " +
         "not the complete image (..._latest.bin).";
       $("#fupload").value = "";
@@ -104,6 +107,7 @@ const char* CONFIGASSIST_HTML_OTAUPLOAD = R"=====(
     $("#bytes_uploaded").innerHTML = "Uploaded " + event.loaded + " of " + event.total + " bytes";
     let percent = (event.loaded / event.total) * 100;
     $("#progressBar").value = Math.round(percent);
+    $("#upl_status").className = "";
     $("#upl_status").innerHTML = Math.round(percent) + "% transferred";
     if (event.loaded  == event.total) $("#upl_status").innerHTML = 'Uploaded, wait for completion result';
   }
@@ -113,7 +117,9 @@ const char* CONFIGASSIST_HTML_OTAUPLOAD = R"=====(
     const doc = new DOMParser().parseFromString(event.target.responseText, "text/html");
     const msg = doc.querySelector("h3");
     $("#upl_status").innerHTML = msg ? msg.innerHTML : event.target.responseText;
-    if (event.target.responseText.includes("successful")) {
+    const ok = event.target.responseText.includes("successful");
+    $("#upl_status").className = ok ? "ok" : "err";
+    if (ok) {
       setTimeout(()=> { location.href = document.location.origin + "/cfg"; }, 10000);
     }
   }
@@ -127,17 +133,23 @@ const char* CONFIGASSIST_HTML_OTAUPLOAD = R"=====(
   }
 </script>
 <body>
-  <div style="text-align:center;"><h3>Select a firmware to upload to the device</h3></div>
-  <div style="text-align:center;">
-    <form id="upload_form" enctype="multipart/form-data" method="post">
-      <progress id="progressBar" value="0" max="100" style="width:300px; height:25px;"></progress>
-      <br></br>
-      <input type="file" name='fupload' id='fupload' onchange="uploadFile()"><br>
-      <h3 id="upl_status"></h3>
-      <p id="bytes_uploaded"></p>
-      [&nbsp;<a href='/cfg'>Back</a>&nbsp;]<br><br>
-    </form>
+<div class="topbar"><div class="topbar-in"><h2>{host_name}</h2></div></div>
+<div class="container">
+  <div class="card">
+    <div class="card-header static"><h3>Firmware-Update</h3></div>
+    <div class="ota-body">
+      <p class="ota-hint">Select the file <b>..._update_app_0x10000.bin</b>. The upload starts right away,
+        the configuration is kept and the device restarts after a successful update.</p>
+      <form id="upload_form" enctype="multipart/form-data" method="post">
+        <input type="file" name='fupload' id='fupload' accept=".bin" onchange="uploadFile()">
+        <progress id="progressBar" value="0" max="100"></progress>
+        <div id="upl_status"></div>
+        <p id="bytes_uploaded"></p>
+      </form>
+      <button type="button" onClick="window.location.href = '/cfg'">Back</button>
+    </div>
   </div>
+</div>
 </body>
 </html>
 )=====";
@@ -279,9 +291,9 @@ checKFirmware("{FIRMWARE_URL}")
 PROGMEM const char CONFIGASSIST_HTML_CSS[] =R"=====(
 <style>
 :root{--bg:#dde3ea;--surface:#fff;--text:#0f172a;--muted:#475569;--border:#b8c2cf;--input:#fff;--accent:#1d4ed8;--accent-text:#fff;
---danger:#c81e1e;--radius:6px;--radius-sm:4px;--shadow:0 1px 3px rgba(15,23,42,.18);color-scheme:light}
+--danger:#c81e1e;--ok:#15803d;--radius:6px;--radius-sm:4px;--shadow:0 1px 3px rgba(15,23,42,.18);color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#020617;--surface:#1e293b;--text:#f8fafc;--muted:#cbd5e1;--border:#64748b;--input:#0f172a;
---accent:#3b82f6;--shadow:0 1px 3px rgba(0,0,0,.6);color-scheme:dark}}
+--accent:#3b82f6;--danger:#ef4444;--ok:#22c55e;--shadow:0 1px 3px rgba(0,0,0,.6);color-scheme:dark}}
 *{box-sizing:border-box}
 html{font-size:15px}
 body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
@@ -340,9 +352,23 @@ transform:rotate(45deg);transition:transform .2s}
 .accordBtt:before{top:6px}.accordBtt:after{top:13px}
 .accordBtt.open:before,.accordBtt.open:after{transform:rotate(-135deg)}
 .accordBtt.open:before{top:11px}.accordBtt.open:after{top:18px}
-/* Simple pages: upload, firmware upgrade, messages */
+/* Firmware update page */
+.card-header.static{cursor:default}.card-header.static:after{display:none}
+.ota-body{padding:16px}
+.ota-hint{margin:0 0 14px;color:var(--muted)}
+.ota-hint b{color:var(--text)}
+input[type=file]{height:auto;padding:6px}
+input[type=file]::file-selector-button{background:var(--accent);color:var(--accent-text);border:0;border-radius:var(--radius-sm);
+padding:7px 14px;margin-right:12px;font:inherit;font-weight:600;cursor:pointer}
+.ota-body progress{display:block;width:100%;height:10px;margin:14px 0 8px;accent-color:var(--accent)}
+#upl_status{font-weight:600;min-height:1.4em}
+#upl_status.err{color:var(--danger)}#upl_status.ok{color:var(--ok)}
+#upl_status font{color:inherit!important}
+.ota-body form{margin:0 0 6px}
+#bytes_uploaded{margin:4px 0 14px;color:var(--muted);font-size:.9rem}
+/* Simple pages: upload, messages */
 body>div[style*="text-align:center"],body>div[style*="text-align: center"]{max-width:600px;margin:20px auto;padding:0 20px}
-body>div form{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
+body>div[style] form{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
 progress{width:100%!important;height:12px!important;accent-color:var(--accent)}
 @media (max-width:1100px){#secnav{margin:0 20px}}
 @media (max-width:700px){.topbar-in,.container{padding-left:10px;padding-right:10px}
@@ -844,7 +870,7 @@ PROGMEM const char CONFIGASSIST_HTML_END[] = R"=====(
 
 // OTA Upload button
 PROGMEM const char HTML_UPGRADE_BUTTON[] =
-R"=====(<button type="button" title="Upload firmware to upgrade" onClick="window.location.href = '/ota'" name="_UPG">Upgrade</button>)=====";
+R"=====(<button type="button" title="Upload a new firmware" onClick="window.location.href = '/ota'" name="_UPG">Firmware-Update</button>)=====";
 
 // Firmware check from url button
 PROGMEM const char HTML_FIRMWCHECK_BUTTON[] =

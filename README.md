@@ -53,9 +53,9 @@ In the section "Security" of the webinterface (active after a restart):
   A pin that stays LOW (e.g. board only powered via USB) does not activate this mode.
 
 #### Firmware update over WiFi
-- Webinterface: open `http://<ip>/ota` (button "Upgrade" in the configuration page) and select
+- Webinterface: open `http://<ip>/ota` (button "Firmware-Update" in the configuration page) and select
   `ocs2_esp32_update_app_0x10000.bin`. The configuration is kept, the mainboard restarts itself after the upload.
-  The complete image `ocs2_esp32_latest.bin` is rejected.
+  Only application images are accepted, the complete image `ocs2_esp32_latest.bin`, the bootloader or the partition table are rejected.
 - PlatformIO: `pio run -e OCS2-ESP32-OTA -t upload --upload-port <ip or hostname.local>` uploads via `/ota`.
   If a login is set: environment variable `OCS2_LOGIN=user:password`.
 - curl: `curl -u user:password -F "file=@ocs2_esp32_update_app_0x10000.bin" http://<ip>/fupl?ota=1`
