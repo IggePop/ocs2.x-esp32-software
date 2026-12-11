@@ -130,8 +130,9 @@ void CONFIGMANAGER::setup() {
     mainConfig.security.hotspotPass  = conf["Hotspot_Pass"];
     mainConfig.security.webUser      = conf["Web_User"].isEmpty() ? String("admin") : conf["Web_User"];
     mainConfig.security.webPass      = conf["Web_Pass"];
-    conf.pageTitle  = mainConfig.wifiConfig.hostname + " - " + APP_NAME;
-    conf.pageHeader = String(APP_NAME) + " <span>&middot; " + mainConfig.wifiConfig.hostname + "</span>";
+    // Title bar and browser title: "OCS2 Mainboard · <hostname>"
+    conf.pageTitle  = "OCS2 Mainboard \u00B7 " + mainConfig.wifiConfig.hostname;
+    conf.pageHeader = "OCS2 Mainboard <span>&middot; " + mainConfig.wifiConfig.hostname + "</span>";
     mainConfig.security.recoveryMode = false;
     this->recoveryPending            = isRecoveryButtonPressed();
 
