@@ -106,6 +106,18 @@ void CONFIGMANAGER::setup() {
     mainConfig.autosquareConfig[2].mmPerRevolution = conf["axis_3_mm_per_revolution"].toInt();
     mainConfig.autosquareConfig[2].asSpeed_mm_s = conf["axis_3_as_speed"].toInt();
     mainConfig.autosquareConfig[2].reverseMotorDirection = conf["axis_3_reverse_motor_direction"].toInt();
+    // Older firmware versions stored the WiFi credentials as wifi_ssid / wifi_pass. They are not used anymore,
+    // but kept in the file (and every backup) with the password in plain text.
+    bool removedObsolete = false;
+    for (const char *key : {"wifi_ssid", "wifi_pass"}) {
+        if (conf.remove(key)) {
+            DPRINTLN(String("ConfigManager: removed obsolete config key ") + key);
+            removedObsolete = true;
+        }
+    }
+    if (removedObsolete) {
+        conf.saveConfigFile();
+    }
     mainConfig.wifiConfig.ssid = conf["WiFi_SSID"];
     mainConfig.wifiConfig.pass = conf["WiFi_Pass"];
     

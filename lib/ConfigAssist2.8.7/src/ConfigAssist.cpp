@@ -383,6 +383,15 @@ void ConfigAssist::clear(){
     _row = 0;
 }
 // Rebuild keys indexes wher sorting by readNo
+bool ConfigAssist::remove(const String &key){
+  int pos = getKeyPos(key);
+  if(pos < 0) return false;
+  _configs.erase(_configs.begin() + pos);
+  rebuildKeysNdx();
+  _dirty = true;
+  return true;
+}
+
 void ConfigAssist::rebuildKeysNdx(){
   _keysNdx.clear();
   for(size_t i = 0; i < _configs.size(); ++i){

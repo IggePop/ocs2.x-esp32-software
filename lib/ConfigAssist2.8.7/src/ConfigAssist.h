@@ -225,6 +225,8 @@ class ConfigAssist {
     bool deleteConfig(String filename = "");
     // Save configs vectors in an ini file
     bool saveConfigFile(String filename = "");
+    // Remove a key (e.g. an obsolete key from an older firmware), saved with the next saveConfigFile()
+    bool remove(const String &key);
     // Get system local time
     String getLocalTime();
     // Compare browser with system time and correct if needed
